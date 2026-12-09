@@ -1,0 +1,12 @@
+node_modules/
+index.html
+auth.json
+cartao.key
+avatares.json
+transcricoes.json
+automacoes.json
+state*.json
+*.env
+!exemplo.env
+*.log
+*.bak*
