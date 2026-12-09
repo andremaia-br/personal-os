@@ -118,9 +118,9 @@ What drives Personal OS is a pattern: **any source becomes a column, and any ite
 ![Email open in the side drawer, with Reply, Forward and Send to an agent](docs/img/10-email.webp)
 
 - **Calendar** by day, week and month, with drag and resize for events, and accept or decline for invitations.
-- **Tasks** from Asana and Todoist grouped by due date or project. Asana tasks open with subtasks, fields, comments and attachments.
+- **Tasks** from Asana and Todoist grouped by due date or project. Asana tasks open with subtasks, fields, comments with their attached images, and people's photos. Todoist tasks open in a card with the same style, with priority colored by urgency (red, yellow, green).
 - **Email** in its original version (colors, buttons, images through the panel's own server) or plain text. You can reply, forward, archive and move to trash.
-- **Messages** from Beeper with photos, transcribed audio, replies and mentions, without marking the conversation as read when you open it.
+- **Messages** from Beeper with photos, transcribed audio, replies and mentions, without marking the conversation as read when you open it. You can forward one or several messages at once to up to 5 conversations, set Beeper's native reminder and, in merged conversations (the same person on WhatsApp and Instagram, for example), see which network each message came from and choose which one to send through.
 - **Undo** on almost every action, **Ctrl+K** to search everything, **Meu dia** ("My day": focus, habits and notes), a pomodoro timer and a read-only automations screen.
 - **Small local database** (`pos.db`, Node's built-in SQLite): instant search that also finds completed and older items, accent-insensitive; a **Relacionados** (Related) block that links emails, tasks, events, chats and agent requests; **O que fiz hoje** (What I did today), with Undo that survives a page reload. It keeps only titles and short snippets and deletes anything older than 90 days.
 - Columns collapse into book spines, reorder and maximize.

@@ -20,7 +20,7 @@ const ROTULO = {
   'gmail/archive': 'Arquivou', 'gmail/unarchive': 'Voltou para a caixa', 'gmail/star': 'Marcou com estrela', 'gmail/unstar': 'Tirou a estrela de',
   'gmail/trash': 'Apagou', 'gmail/untrash': 'Recuperou', 'gmail/reply': 'Respondeu', 'gmail/draft': 'Salvou rascunho', 'gmail/send': 'Enviou o e-mail',
   'beeper/send': 'Mandou mensagem em', 'beeper/file': 'Mandou arquivo em', 'beeper/react': 'Reagiu em', 'beeper/archive': 'Arquivou a conversa',
-  'beeper/unarchive': 'Desarquivou a conversa', 'beeper/pin': 'Fixou a conversa', 'beeper/unpin': 'Desafixou a conversa', 'beeper/mute': 'Silenciou',
+  'beeper/unarchive': 'Desarquivou a conversa', 'beeper/pin': 'Fixou a conversa', 'beeper/unpin': 'Desafixou a conversa', 'beeper/mute': 'Silenciou', 'beeper/remind': 'Marcou lembrete em', 'beeper/unremind': 'Tirou o lembrete de', 'beeper/forward': 'Encaminhou para',
   'beeper/unmute': 'Tirou o silêncio de', 'habito/status': 'Hábito', 'habito/log': 'Registrou o hábito', 'agente/enviar': 'Pediu a', 'canal/enviar': 'Pediu ao canal',
   'diario/desfazer': 'Desfez',
 };
@@ -29,7 +29,7 @@ const INVERSO = {
   'asana/complete': 'asana/reopen', 'asana/reopen': 'asana/complete', 'todoist/complete': 'todoist/reopen', 'todoist/reopen': 'todoist/complete',
   'gmail/archive': 'gmail/unarchive', 'gmail/unarchive': 'gmail/archive', 'gmail/star': 'gmail/unstar', 'gmail/unstar': 'gmail/star',
   'gmail/trash': 'gmail/untrash', 'gmail/untrash': 'gmail/trash', 'beeper/archive': 'beeper/unarchive', 'beeper/unarchive': 'beeper/archive',
-  'beeper/pin': 'beeper/unpin', 'beeper/unpin': 'beeper/pin', 'beeper/mute': 'beeper/unmute', 'beeper/unmute': 'beeper/mute',
+  'beeper/pin': 'beeper/unpin', 'beeper/unpin': 'beeper/pin', 'beeper/mute': 'beeper/unmute', 'beeper/unmute': 'beeper/mute', 'beeper/remind': 'beeper/unremind',
 };
 // Chave do item como a página usa (asana:ID, gmail:conta:fio, beeper:conversa, agenda:ID).
 export function chaveDe(acao, b = {}) {
@@ -138,7 +138,7 @@ export function abrir(arquivo) {
       if (acao === 'asana/complete' || acao === 'todoist/complete') st.feito.run(1, chave);
       if (acao === 'asana/reopen' || acao === 'todoist/reopen') st.feito.run(0, chave);
       const nome = corta(titulo || (chave && st.item.get(chave)?.titulo) || corpo.title || corpo.subject || '', 200);
-      const det = acao === 'beeper/react' ? corta(corpo.key, 24) : acao === 'habito/status' ? {completed: 'feito', skipped: 'pulado', failed: 'não fiz', none: 'desfeito'}[corpo.status] || ''
+      const det = acao === 'beeper/react' ? corta(corpo.key, 24) : acao === 'beeper/forward' ? `${corpo.items?.length || 0} ${corpo.items?.length === 1 ? 'mensagem' : 'mensagens'}` :acao === 'habito/status' ? {completed: 'feito', skipped: 'pulado', failed: 'não fiz', none: 'desfeito'}[corpo.status] || ''
         : acao === 'asana/subtask' ? (corpo.done ? 'concluída' : 'reaberta') : acao.endsWith('/postpone') || acao === 'asana/update' && corpo.due !== undefined ? corta(corpo.date || corpo.due || 'sem data', 20) : '';
       const inv = INVERSO[acao] ? {acao: INVERSO[acao], corpo: pickCorpo(acao, corpo)} : acao === 'asana/subtask' ? {acao, corpo: {id: corpo.id, done: !corpo.done}} : null;
       st.reg.run(agora(), acao, chave, nome, det, inv ? JSON.stringify(inv) : null);

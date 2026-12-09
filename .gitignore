@@ -11,3 +11,4 @@ state*.json
 *.bak*
 *.db
 *.db-*
+cache-fotos/

@@ -234,14 +234,14 @@ kbd{font:600 .7rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px soli
 .check{width:26px;height:26px;border-radius:50%;border:1.75px solid color-mix(in srgb,var(--faint) 68%,transparent);background:transparent;padding:0;flex:none;justify-content:center;margin-top:-.08rem;color:transparent}
 .check:hover{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
 .check svg.i{width:.9rem;height:.9rem;stroke-width:2.5}
-.pr4 .check{border-color:var(--bad);background:var(--bad-soft)}.pr3 .check{border-color:var(--warn);background:var(--warn-soft)}.pr2 .check{border-color:var(--accent);background:var(--accent-soft)}
+.pr4 .check{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 13%,transparent)}.pr3 .check{border-color:var(--p2);background:color-mix(in srgb,var(--p2) 15%,transparent)}.pr2 .check{border-color:var(--p3);background:color-mix(in srgb,var(--p3) 13%,transparent)}
 .item.done .check{background:var(--ok);border-color:var(--ok);color:#fff;animation:checkPop .32s cubic-bezier(.22,1.28,.36,1)}
 @keyframes checkPop{0%{transform:scale(.88)}45%{transform:scale(1.22)}100%{transform:scale(1)}}
 .tag{display:inline-flex;align-items:center;gap:.22rem;font-size:.73rem;font-weight:530;padding:.08rem .46rem;border-radius:.45rem;background:var(--soft);color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tag svg.i{width:.78rem;height:.78rem}
 .tag.colegio{background:var(--nd-soft);color:var(--nd)}.tag.andre{background:var(--pes-soft);color:var(--pes)}
 .due{font-weight:600}.due.late{color:var(--bad)}.due.today{color:var(--accent-text)}.due.tomorrow{color:var(--warn)}
-.flag4{color:var(--bad)}.flag3{color:var(--warn)}.flag2{color:var(--accent)}
+.flag4{color:var(--p1)}.flag3{color:var(--p2)}.flag2{color:var(--p3)}
 .dot{width:.48rem;height:.48rem;border-radius:50%;background:var(--accent);flex:none;margin-top:.45rem}
 .dot.off{background:transparent}
 .badge{font-size:.72rem;font-weight:700;border-radius:99px;padding:.06rem .45rem;background:var(--accent);color:#fff;font-variant-numeric:tabular-nums}
@@ -815,8 +815,9 @@ dialog::backdrop{background:rgba(10,16,32,.32);backdrop-filter:blur(8px);-webkit
 .askabout small{display:block;color:var(--faint);font-size:.72rem;margin-bottom:.15rem}
 .askabout div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:6.5rem;overflow:auto;color:var(--muted)}
 .askdlg textarea{width:100%;resize:vertical;min-height:6rem;font:inherit;line-height:1.45}
-.askdlg .row{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-.askdlg .hint{font-size:.78rem}
+.askdlg .row{display:flex;align-items:center;gap:.5rem .75rem;flex-wrap:wrap}
+.askdlg .hint{font-size:.78rem;flex:1 1 12rem;min-width:0}
+.askbtns{display:flex;gap:.5rem;margin-left:auto;flex:none}
 
 /* Agentes padrão por espaço (cabeçalho do painel) */
 .ph .ag-btn{width:auto;min-width:2rem;padding:0 .3rem}
@@ -1090,6 +1091,79 @@ button.pessoa{cursor:pointer}button.pessoa:hover{background:var(--hover);border-
 :is(#drawer,.fwin)[data-key^="asana:"] .comment{background:color-mix(in srgb,var(--panel) 72%,var(--soft));border:1px solid var(--line2);border-radius:.85rem}
 :is(#drawer,.fwin)[data-key^="asana:"] .dcompose .sendbtn{background:var(--as-grad);border-color:transparent;box-shadow:0 4px 12px color-mix(in srgb,#f06a6a 32%,transparent)}
 .asfoot{font-size:.75rem;color:var(--faint)}
+
+/* Anexos enviados junto com o comentário do Asana */
+.comment .canx{margin:.55rem 0 0}
+.comment .canx .thumbs:empty,.comment .canx .files:empty{display:none}
+
+/* Prioridade do Todoist: cor sobe com a urgência (P4 neutro, P3 verde, P2 amarelo, P1 vermelho) */
+:root{--p1:#d64545;--p2:#d39b00;--p3:#2f9e5b}
+[data-theme=dark]{--p1:#ff7d7d;--p2:#f2c14e;--p3:#4bc88c}
+.priobox{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.priotxt{color:var(--muted);font-size:.78rem;font-weight:600}
+.seg.prio button{display:inline-flex;align-items:center;gap:.32rem;--c:var(--pc,var(--accent))}
+.seg.prio [data-p="4"]{--pc:var(--p1)}.seg.prio [data-p="3"]{--pc:var(--p2)}.seg.prio [data-p="2"]{--pc:var(--p3)}
+.seg.prio .pdot{width:.5rem;height:.5rem;border-radius:50%;background:var(--pc,transparent);border:1.5px solid var(--pc,var(--faint));flex:none}
+.seg.prio button.on:not([data-p="1"]){background:var(--pc);color:#fff;box-shadow:0 2px 8px color-mix(in srgb,var(--pc) 35%,transparent)}
+.seg.prio button.on[data-p="3"]{color:#2a1f00}
+.seg.prio button.on:not([data-p="1"]) .pdot{background:currentColor;border-color:currentColor}
+/* Card do Todoist no formato do Asana, no vermelho do Todoist */
+:is(#drawer,.fwin)[data-key^="todoist:"]{--as-grad:linear-gradient(95deg,#ff8a65 0%,#e44332 55%,#c9302c 100%)}
+:is(#drawer,.fwin)[data-key^="todoist:"] .dtop{background:linear-gradient(180deg,color-mix(in srgb,#e44332 9%,var(--glass-hi)),var(--glass));gap:.3rem .5rem;padding-top:1.15rem;padding-bottom:.75rem;border-bottom:1px solid color-mix(in srgb,#e44332 16%,var(--line2))}
+[data-theme=dark] :is(#drawer,.fwin)[data-key^="todoist:"] .dtop{background:linear-gradient(180deg,color-mix(in srgb,#e44332 16%,var(--glass-hi)),var(--glass))}
+:is(#drawer,.fwin)[data-key^="todoist:"] .dtop::before{content:'';position:absolute;inset:0 0 auto 0;height:4px;background:var(--as-grad)}
+:is(#drawer,.fwin)[data-key^="todoist:"] .comment{background:color-mix(in srgb,var(--panel) 72%,var(--soft));border:1px solid var(--line2);border-radius:.85rem}
+:is(#drawer,.fwin)[data-key^="todoist:"] .dcompose .sendbtn{background:var(--as-grad);border-color:transparent;box-shadow:0 4px 12px color-mix(in srgb,#e44332 32%,transparent)}
+:is(#drawer,.fwin)[data-key^="todoist:"] .asproj{display:inline-flex;align-items:center;gap:.3rem}
+.ascell .tdtexto{width:100%;font-size:.84rem;padding:.38rem .6rem;min-height:0;margin-top:.15rem}
+.ascell .priobox+.aslbl{margin-top:.45rem}
+.ascell>input:not(.tdtexto){width:100%;font-size:.88rem;padding:.42rem .65rem;min-height:0}
+
+/* Beeper: encaminhar (botão ao lado do balão, seleção e janela de destino) */
+.bubble .fwdb{position:absolute;top:50%;transform:translateY(-50%);right:-6.2rem;opacity:0;transition:opacity .12s;width:1.9rem;height:1.9rem;z-index:1}
+.bubble.mine .fwdb{right:auto;left:-6.2rem}
+.bubble:hover .fwdb,.bubble .fwdb:focus-visible{opacity:1}
+@media (hover:hover){.bubble{max-width:min(85%,calc(100% - 6.6rem))}.bubble::after{right:-6.4rem;width:6.4rem}.bubble.mine::after{right:auto;left:-6.4rem}}
+@media (hover:none){.bubble .fwdb{display:none}}
+.bubbles.selecting .bubble{cursor:pointer;-webkit-user-select:none;user-select:none;content-visibility:visible;transition:box-shadow .12s}
+.bubbles.selecting .bubble *{pointer-events:none}
+.bubbles.selecting .bubble .rep,.bubbles.selecting .bubble .rct,.bubbles.selecting .bubble .fwdb{display:none}
+.bubbles.selecting .bubble::before{content:'';position:absolute;top:50%;right:-1.9rem;width:1.15rem;height:1.15rem;margin-top:-.6rem;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--muted) 60%,transparent);background:var(--panel)}
+.bubbles.selecting .bubble.mine::before{right:auto;left:-1.9rem}
+.bubbles.selecting .bubble.sel{box-shadow:0 0 0 2px var(--accent),0 4px 14px color-mix(in srgb,var(--accent) 22%,transparent)}
+.bubbles.selecting .bubble.sel::before{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/72% no-repeat;border-color:var(--accent)}
+.selbar{display:none;align-items:center;gap:.6rem;min-height:2.6rem}
+.selmode>.selbar{display:flex}
+.selmode>:not(.selbar){display:none!important}
+.selbar .seltxt{flex:1;min-width:0;font-size:.92rem}
+.selbar .primary{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding-inline:1rem}
+.fwddlg{width:min(30rem,calc(100vw - 1.5rem))}
+.fwdlist{max-height:min(52vh,25rem);overflow:auto;display:flex;flex-direction:column;gap:.15rem}
+.fwdlist .fwdrow{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:.65rem;text-align:left;width:100%}
+.fwddlg .hint{flex:none;margin:0}
+.fwdrow .avatar{width:2.2rem;height:2.2rem;min-width:2.2rem;font-size:.78rem}
+.fwdt{flex:1;min-width:0;display:flex;flex-direction:column;gap:.05rem}
+.fwdt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fwdt small{color:var(--muted);font-size:.74rem}
+.fwdck{width:1.2rem;height:1.2rem;flex:none;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--muted) 55%,transparent)}
+.fwdrow.on{background:var(--accent-soft)}
+.fwdrow.on .fwdck{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/72% no-repeat;border-color:var(--accent)}
+.fwdfoot{display:flex;align-items:center;gap:.6rem;margin-top:.6rem}
+.fwdsel{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.3rem}
+.fwdfoot .primary{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;flex:none}
+
+/* Beeper: conversa mesclada (rede de cada mensagem e "enviar por") */
+.bubbles .via{display:flex;align-items:center;gap:.3rem;margin:.45rem .35rem -.1rem;font-size:.7rem;font-weight:650;letter-spacing:.01em;color:var(--muted)}
+.bubbles .via.mine{justify-content:flex-end}
+.bubbles .via .brand-icon{width:.85rem;height:.85rem}
+.netpick{display:inline-flex;align-items:center;gap:.3rem;height:2.1rem;min-height:0;padding:0 .55rem 0 .45rem;border-radius:999px;font-size:.78rem;font-weight:650;flex:none;align-self:flex-end;margin-bottom:.1rem;
+  background:color-mix(in srgb,var(--soft) 80%,transparent);border:1px solid var(--line2);color:var(--text);box-shadow:none}
+.netpick[hidden]{display:none}
+.netpick .brand-icon{width:1rem;height:1rem;flex:none}
+.netpick .nchev{color:var(--faint);font-size:.7rem}
+.netav{display:inline-grid;place-items:center;width:1.3rem;height:1.3rem}
+.netav .brand-icon{width:1.05rem;height:1.05rem}
+@media (max-width:520px){.netpick .nn{display:none}.netpick{padding:0 .45rem}}
 </style>
 </head>
 <body>
@@ -1164,7 +1238,7 @@ const PATHS={
   restore:'M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5',chevL:'m15 6-6 6 6 6',chevR:'m9 6 6 6-6 6',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',
   pin:'M9 3h6l-1 6 4 4H6l4-4z M12 13v8',mute:'M11 5 6 9H3v6h3l5 4z M16 9l5 6 M21 9l-5 6',dot:'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
   read:'m2 12.5 4.5 4.5L15 8 M11 16l1 1 9-9',sliders:'M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1 M15 4v4 M9 10v4 M17 16v4',
-  timer:'M12 9v4l2.5 2 M9 2h6 M12 22a8.5 8.5 0 1 0 0-17a8.5 8.5 0 1 0 0 17z',note:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',reply:'M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 6 6v5',
+  timer:'M12 9v4l2.5 2 M9 2h6 M12 22a8.5 8.5 0 1 0 0-17a8.5 8.5 0 1 0 0 17z',note:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',reply:'M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 6 6v5',fwd:'M15 14l5-5-5-5 M20 9H10a6 6 0 0 0-6 6v5',
   fwd:'m15 14 5-5-5-5 M20 9H10a6 6 0 0 0-6 6v5',edit:'M4 20h4L20 8l-4-4L4 16z',flag:'M5 21V4 M5 4h12l-2.5 4L17 12H5',
   repeat:'M17 2l4 4-4 4 M3 11V9a3 3 0 0 1 3-3h15 M7 22l-4-4 4-4 M21 13v2a3 3 0 0 1-3 3H3',loc:'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z M12 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4z',
   video:'M3 6h12v12H3z M15 10l6-3v10l-6-3',people:'M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8z M2 21a7 7 0 0 1 14 0 M17 11a3 3 0 1 0 0-6 M22 21a6 6 0 0 0-4-5.6',
@@ -1291,6 +1365,7 @@ async function load(fresh){
     if(r.today&&r.today!==T){newDay(r.today);dayChanged=true}
     if(first){first=false;const sp=S.state.prefs;if(sp&&sp.t>P.t){P=merge(DEF,sp);applyPrefs()}}
     renderAll(fresh||wasFirst||dayChanged||stChanged?null:changed);
+    if(S.has.beeper&&typeof chatsAquecer==='function')(window.requestIdleCallback||setTimeout)(()=>chatsAquecer());
   }catch(e){S.netErr=e.message;if(!S.at)renderAll();else renderStatus();toast('Não consegui atualizar: '+e.message,{bad:true})}
   finally{loading=false;$('#btnRefresh').classList.remove('spin')}
 }
@@ -2008,8 +2083,10 @@ RENDER.beeper=renderBeeper;
 function avatar(title,network,group,img){const ini=String(title||'?').replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'#';
   return h('span',{cls:'avatar',style:`background:hsl(${hue(title)} 45% ${group?'48%':'42%'})`,'aria-hidden':'true'},group?ico('people'):ini,img?h('img',{src:'api/avatar?u='+encodeURIComponent(img),alt:'',loading:'lazy',onerror:e=>e.currentTarget.remove()}):'',h('span',{cls:'net',title:network},brand(netKind(network))))}
 // Rosto pequeno de quem escreveu (grupo): foto do Beeper ou iniciais
-function face(name,img){const ini=String(name||'?').replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
-  return h('span',{cls:'face',style:`background:hsl(${hue(name)} 45% 45%)`,'aria-hidden':'true'},ini,img?h('img',{src:'api/avatar?u='+encodeURIComponent(img),alt:'',loading:'lazy',onerror:e=>e.currentTarget.remove()}):'')}
+// Fotos de pessoas do Asana (nome → endereço), preenchidas ao abrir uma tarefa.
+const FOTOS=new Map();
+function face(name,img){const fa=!img&&FOTOS.get(name);const ini=String(name||'?').replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+  return h('span',{cls:'face',style:`background:hsl(${hue(name)} 45% 45%)`,'aria-hidden':'true'},ini,img||fa?h('img',{src:img?'api/avatar?u='+encodeURIComponent(img):'api/img?u='+encodeURIComponent(fa),alt:'',loading:'lazy',onerror:e=>e.currentTarget.remove()}):'')}
 // Texto do Beeper: às vezes vem em HTML (links, negrito, menções). Vira elementos seguros, nunca innerHTML.
 const RICH={B:'b',STRONG:'b',I:'i',EM:'i',CODE:'code',PRE:'pre',DEL:'del',S:'del',BLOCKQUOTE:'blockquote'};
 const noMxid=s=>String(s).replace(/@[^\s:]+:beeper\.local/g,'@contato');
@@ -2072,6 +2149,16 @@ document.addEventListener('drop',e=>{const t=dropTask(e);$$('.droptgt').forEach(
   let m;try{m=JSON.parse(e.dataTransfer.getData(MT))}catch{return}asanaAttach(t.dataset.key.slice(6),m,t)});
 // Anexa na tarefa do Asana: o servidor baixa do Beeper e envia ao Asana. Nenhum agente, nenhum download no computador.
 // Texto com "@Nome" de quem foi marcado: vira pílula com as iniciais; o resto continua com links clicáveis.
+// Prioridade do Todoist com cor de urgência: P4 sem urgência, P3 verde, P2 amarelo, P1 vermelho.
+const PRIO=[[4,'P1','urgente'],[3,'P2','alta'],[2,'P3','média'],[1,'P4','sem urgência']];
+function prioSeg(cur,set){
+  const txt=h('small',{cls:'priotxt'});
+  const seg=h('div',{cls:'seg prio',role:'group','aria-label':'Prioridade'},PRIO.map(([v,l,t])=>h('button',{type:'button','data-p':v,title:l+': '+t,'aria-pressed':'false',onclick:()=>set(v)},h('i',{cls:'pdot','aria-hidden':'true'}),l)));
+  const el=h('div',{cls:'priobox'},seg,txt);
+  el.set=v=>{$$('button',seg).forEach(b=>{const on=+b.dataset.p===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});const p=PRIO.find(p=>p[0]===v);txt.textContent=p?p[2].replace(/^./,c=>c.toUpperCase()):''};
+  el.set(cur);return el}
+// Cores de projeto do Todoist (nome da cor → hex)
+const TD_COR={berry_red:'#b8256f',red:'#db4035',orange:'#ff9933',yellow:'#fad000',olive_green:'#afb83b',lime_green:'#7ecc49',green:'#299438',mint_green:'#6accbc',teal:'#158fad',sky_blue:'#14aaf5',light_blue:'#96c3eb',blue:'#4073ff',grape:'#884dff',violet:'#af38eb',lavender:'#eb96eb',magenta:'#e05194',salmon:'#ff8d85',charcoal:'#808080',grey:'#b8b8b8',taupe:'#ccac93'};
 // Cores de projeto do Asana (nome da cor → hex); sem cor, a pílula usa o matiz do nome.
 const AS_COR={'dark-pink':'#e34f82','dark-green':'#2e9e6b','dark-blue':'#3c76e6','dark-red':'#d94b4b','dark-teal':'#2298a8','dark-brown':'#9a6a4a','dark-orange':'#df7a2a','dark-purple':'#8c5ce6','dark-warm-gray':'#7a8090','light-pink':'#ea6687','light-green':'#4ab57f','light-blue':'#5692f5','light-red':'#f06a6a','light-teal':'#3db5c4','light-orange':'#f0944d','light-purple':'#a67cf0','light-warm-gray':'#8f97a8','light-yellow':'#d4a226','yellow-orange':'#e09124','blue-green':'#25a58a','aqua':'#33b2c4','indigo':'#5c6be6','magenta':'#d94fa0','cool-gray':'#7c8aa6'};
 function comPilulas(t,nomes){
@@ -2224,7 +2311,7 @@ function chatRow(c){
   const pv=c.preview?((c.type==='group'||c.preview.sender==='Você')&&c.preview.sender?cleanWho(c.preview.sender)+': ':'')+cleanMention(c.preview.text||'(mídia)'):'';
   el.append(avatar(c.title,c.network,c.type==='group',c.img),
     clickable(h('div',{cls:'main'},h('div',{cls:'t who'},c.title||'(sem nome)'),h('div',{cls:'s'},pv)),()=>openChat(c)),
-    h('div',{cls:'side'},h('time',{},c.last?short(c.last):''),c.unread>0?h('span',{cls:'badge'+(c.muted?' muted':'')},c.unread>99?'99+':c.unread):'',h('span',{style:'display:flex;gap:.15rem'},c.pinned?h('span',{title:'Fixada',style:'display:flex'},ico('pin')):'',c.muted?h('span',{title:'Silenciada',style:'display:flex'},ico('mute')):'')),
+    h('div',{cls:'side'},h('time',{},c.last?short(c.last):''),c.unread>0?h('span',{cls:'badge'+(c.muted?' muted':'')},c.unread>99?'99+':c.unread):'',h('span',{style:'display:flex;gap:.15rem'},c.pinned?h('span',{title:'Fixada',style:'display:flex'},ico('pin')):'',c.muted?h('span',{title:'Silenciada',style:'display:flex'},ico('mute')):'',c.remind?h('span',{title:'Lembrete: '+remindTxt(c.remind),cls:'remind',style:'display:flex'},ico('clock')):'')),
     h('div',{cls:'acts'},c.archived?ib('inbox','Desarquivar',()=>chatAct(c,'unarchive')):ib('archive','Arquivar (E)',()=>chatAct(c,'archive')),ib(c.unread>0?'read':'dot',c.unread>0?'Marcar como lida (U)':'Marcar como não lida (U)',()=>chatAct(c,c.unread>0?'read':'unread')),ib('pin',c.pinned?'Desafixar':'Fixar',()=>chatAct(c,c.pinned?'unpin':'pin'))));
   el._ag=chatInfo(c);
   el._k={e:()=>chatAct(c,c.archived?'unarchive':'archive'),u:()=>chatAct(c,c.unread>0?'read':'unread')};
@@ -2247,7 +2334,7 @@ async function react(c,m,k,draw){
   if(off)tira(l.find(r=>r.k===k));
   else{if(!rMulti(c))l.filter(r=>r.mine).forEach(tira);const y=l.find(r=>r.k===k)||(l.push({k,who:[],mine:false}),l.at(-1));y.who.push('Você');y.mine=true}
   draw();
-  try{await act('beeper/react',{id:c.id,msg:m.id,key:k,off})}catch(e){m.reacts=old;draw();toast('Não reagiu: '+e.message,{bad:true})}
+  try{await act('beeper/react',{id:m.via||c.id,msg:m.id,key:k,off})}catch(e){m.reacts=old;draw();toast('Não reagiu: '+e.message,{bad:true})}
 }
 function rPick(btn,c,m,draw){
   document.querySelector('.rpick')?.remove();
@@ -2293,29 +2380,51 @@ async function openChat(c,limit=40){
   const addFiles=l=>{for(const f of l||[]){if(f.size>200e6){toast(f.name+': maior que 200 MB',{bad:true});continue}files.push(f)}files=files.slice(0,10);drawTray();ta.focus()};
   ta.addEventListener('paste',e=>{const l=[...(e.clipboardData?.files||[])];if(l.length){e.preventDefault();addFiles(l)}});
   const clip=ib('clip','Anexar foto, vídeo ou arquivo',()=>fin.click(),'clipbtn');
-  const sendFile=async(f,caption,replyTo)=>{const q=new URLSearchParams({id:c.id,name:f.name||'arquivo',mime:f.type||'',...(caption&&{caption}),...(replyTo&&{replyTo})});
+  const sendFile=async(f,caption,replyTo)=>{const q=new URLSearchParams({id:c.id,name:f.name||'arquivo',mime:f.type||'',...(caption&&{caption}),...(replyTo&&{replyTo}),...(via&&{via})});
     const r=await fetch('api/beeper/file?'+q,{method:'POST',headers:{'X-POS':'1','Content-Type':'application/octet-stream'},body:f});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'erro '+r.status);return d.result};
   const readBtn=ib(c.unread>0?'read':'dot',c.unread>0?'Marcar como lida':'Marcar como não lida',()=>{const was=c.unread>0;chatAct(c,was?'read':'unread');c.unread=was?0:1;readBtn.replaceChildren(ico(c.unread>0?'read':'dot'));readBtn.title=readBtn.ariaLabel=c.unread>0?'Marcar como lida':'Marcar como não lida';readBtn.classList.toggle('on',c.unread>0)},'ghost'+(c.unread>0?' on':''));
-  const subTxt=[c.network||'Beeper',c.type==='group'?'grupo':''].filter(Boolean).join(' · ');
+  const subTxt=[c.network||'Beeper',c.type==='group'?'grupo':''].filter(Boolean).join(' · '),dsub=h('div',{cls:'dsub'},subTxt);
   const top=[
-    h('div',{cls:'dwho'},avatar(c.title,c.network,c.type==='group',c.img),h('div',{cls:'dwho-t'},h('h3',{title:c.title||'(sem nome)'},c.title||'(sem nome)'),h('div',{cls:'dsub'},subTxt))),
+    h('div',{cls:'dwho'},avatar(c.title,c.network,c.type==='group',c.img),h('div',{cls:'dwho-t'},h('h3',{title:c.title||'(sem nome)'},c.title||'(sem nome)'),dsub)),
     h('div',{cls:'chat-acts'},
       readBtn,
       ib('pin',c.pinned?'Desafixar':'Fixar',e=>{chatAct(c,c.pinned?'unpin':'pin');c.pinned=!c.pinned;e.currentTarget.classList.toggle('on',c.pinned)},'ghost'+(c.pinned?' on':'')),
       ib('mute',c.muted?'Reativar som':'Silenciar',e=>{chatAct(c,c.muted?'unmute':'mute');c.muted=!c.muted;e.currentTarget.classList.toggle('on',c.muted)},'ghost'+(c.muted?' on':'')),
+      remindBtn(c),
+      ib('fwd','Encaminhar mensagens (selecionar)',()=>selMode(!sel),'ghost'),
       ib('spark','Pedir a um agente ou canal',()=>askAgent({...chatInfo(c),text:chatInfo(c).text+(msgsTxt?'\n\nÚltimas mensagens:\n'+msgsTxt:'')}),'ghost'),
       ib(c.archived?'inbox':'archive',c.archived?'Desarquivar':'Arquivar',()=>{chatAct(c,c.archived?'unarchive':'archive');closeDrawer()},'ghost'))];
   let msgsTxt='';
   // Responder: a barra acima do campo mostra a mensagem citada; o envio vai com --reply-to
   let reply=null;const bar=h('div',{cls:'replybar',hidden:true});
   const quoteOf=m=>[h('b',{},m.mine?'Você':cleanWho(m.sender)),h('span',{},noMxid(plain(m)).slice(0,140)||'(mídia)')];
-  const setReply=m=>{reply=m;bar.hidden=!m;if(m){bar.replaceChildren(ico('reply'),h('div',{cls:'q'},...quoteOf(m)),ib('x','Cancelar resposta',()=>setReply(null)));ta.focus()}};
+  const setReply=m=>{reply=m;bar.hidden=!m;if(m?.via&&merge.length>1){viaFixo=true;setVia(m.via)}if(m){bar.replaceChildren(ico('reply'),h('div',{cls:'q'},...quoteOf(m)),ib('x','Cancelar resposta',()=>setReply(null)));ta.focus()}};
   // Marcar pessoas (grupos): "@" abre a lista de participantes; ao enviar, "@Nome" vira menção do Beeper
   let people=[];const mk=marcador(ta,async q=>porNome(people,q)),atBtn=mk.btn;atBtn.hidden=true;
   const emo=emojiPicker(ta,grow);
+  // Conversa mesclada (a mesma pessoa em várias redes): escolher por qual rede enviar. Começa pela rede da última mensagem,
+  // como no Beeper; responder a uma mensagem troca para a rede dela.
+  let merge=[],via=null,viaFixo=false;const netOf=id=>merge.find(s=>s.id===id)?.network||'';
+  const netBtn=h('button',{type:'button',cls:'netpick',hidden:true,title:'Enviar por qual rede',
+    onclick:e=>menu(e.currentTarget,merge.map(s=>({t:merge.filter(x=>x.network===s.network).length>1&&s.last?s.network+' · ativa '+short(s.last):s.network,av:h('span',{cls:'netav'},brand(netKind(s.network))),ck:s.id===via,run:()=>{viaFixo=true;setVia(s.id);ta.focus()}})))});
+  const setVia=id=>{via=id;const n=netOf(id);netBtn.replaceChildren(brand(netKind(n)),h('span',{cls:'nn'},n),h('span',{cls:'nchev','aria-hidden':'true'},'▾'));
+    netBtn.setAttribute('aria-label','Enviando por '+n+'. Trocar a rede');ta.placeholder='Mensagem por '+n+'…'};
+  // Encaminhar: modo de seleção (clique nos balões); a barra de baixo troca o campo de mensagem
+  let sel=null;const selN=h('b',{}),selGo=h('button',{cls:'primary',onclick:()=>fwdStart()},ico('fwd'),h('span',{},'Encaminhar'));
+  const selbar=h('div',{cls:'selbar'},ib('x','Cancelar seleção',()=>selMode(false)),h('span',{cls:'seltxt'},selN),selGo);
+  const selDraw=()=>{const n=sel?.size||0;selN.textContent=n?n+(n>1?' selecionadas':' selecionada'):'Clique nas mensagens';selGo.disabled=!n;
+    for(const b of box.querySelectorAll('.bubble'))b.classList.toggle('sel',!!sel?.has(b.dataset.mid))};
+  const selEsc=e=>{if(!box.isConnected)return document.removeEventListener('keydown',selEsc,true);if(e.key==='Escape'&&sel&&!document.querySelector('dialog[open]')){e.preventDefault();e.stopPropagation();selMode(false)}};
+  const selMode=(on,mid)=>{sel=on?new Set(mid?[mid]:[]):null;box.classList.toggle('selecting',on);selbar.parentElement?.classList.toggle('selmode',on);selDraw();
+    document[on?'addEventListener':'removeEventListener']('keydown',selEsc,true);if(!on)ta.focus({preventScroll:true})};
+  box.addEventListener('click',e=>{if(!sel)return;const b=e.target.closest('.bubble');if(!b?.dataset.mid)return;e.preventDefault();e.stopPropagation();
+    const id=b.dataset.mid;if(sel.has(id))sel.delete(id);else if(sel.size>=30)return toast('Até 30 mensagens por vez',{bad:true});else sel.add(id);selDraw()},true);
+  const fwdStart=()=>{const l=msgs.filter(m=>sel.has(m.id)),items=l.flatMap(fwdItems),fora=l.filter(m=>!fwdItems(m).length).length;
+    if(!items.length)return toast('Essas mensagens não têm texto nem arquivo para encaminhar.',{bad:true});
+    fwdPick(c,l.length,alvos=>{selMode(false);fwdSend(items,l.length-fora,alvos,fora)})};
   const keep=D.key==='beeper:'+c.id?$('#dcompose textarea')?.value:'';if(keep)ta.value=keep;
-  openDrawer({top,content:[h('div',{cls:'skel'}),h('div',{cls:'skel'})],compose:[bar,tray,h('div',{cls:'cbar'},emo.pop,clip,fin,emo.btn,mk.wrap,atBtn,send)],key:'beeper:'+c.id,chat:true});
+  openDrawer({top,content:[h('div',{cls:'skel'}),h('div',{cls:'skel'})],compose:[bar,tray,h('div',{cls:'cbar'},emo.pop,netBtn,clip,fin,emo.btn,mk.wrap,atBtn,send),selbar],key:'beeper:'+c.id,chat:true});
   requestAnimationFrame(grow);
   const comp=$('#dcompose'),dc=$('#dcontent');
   for(const el of [comp,dc]){el.ondragover=e=>{if(D.key!=='beeper:'+c.id||!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();comp.classList.add('drop')};
@@ -2330,7 +2439,7 @@ async function openChat(c,limit=40){
     for(const [i,f] of fl.entries()){try{await sendFile(f,i===0&&asCaption?text:'',i===0&&rm?rm.id:'');sentFiles++;files.splice(files.indexOf(f),1);drawTray();
         echo(i===0&&rm?h('div',{cls:'quote'},...quoteOf(rm)):'',/^image\//.test(f.type)?h('div',{cls:'mimg'},h('img',{src:f._u||URL.createObjectURL(f),alt:'',style:'max-width:260px;max-height:320px'})):h('div',{cls:'mfile'},ico(/^video\//.test(f.type)?'video':'note'),h('span',{},f.name),h('small',{},kb(f.size))),i===0&&asCaption?text:'')}
       catch(e){ok=false;toast(`Não enviou ${f.name}: ${e.message}`,{bad:true});break}}
-    if(ok&&text&&!asCaption){const r=await run('beeper/send',{id:c.id,text:body,...(rm&&!sentFiles&&{replyTo:rm.id}),...(mentions.length&&{mentions})},{ok:rm?'Resposta enviada':'Mensagem enviada'});
+    if(ok&&text&&!asCaption){const r=await run('beeper/send',{id:c.id,...(via&&{via}),text:body,...(rm&&!sentFiles&&{replyTo:rm.id}),...(mentions.length&&{mentions})},{ok:rm?'Resposta enviada':'Mensagem enviada'});
       if(r)echo(rm&&!sentFiles?h('div',{cls:'quote'},...quoteOf(rm)):'',text);else ok=false}
     else if(ok)toast(sentFiles>1?sentFiles+' anexos enviados':'Anexo enviado');
     send.disabled=clip.disabled=false;
@@ -2338,28 +2447,109 @@ async function openChat(c,limit=40){
   send.onclick=doSend;ta.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!emo.pop.hidden){e.preventDefault();e.stopPropagation();emo.close();return}
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();emo.close();doSend()}if(e.key==='Escape'&&reply){e.preventDefault();e.stopPropagation();setReply(null)}});
-  let msgs;try{({msgs,people}=await api(`detail/chat?id=${encodeURIComponent(c.id)}&limit=${limit}`));if(c.type!=='group')people=[];atBtn.hidden=!people.length}catch(e){if(D.tok===tok)$('#dcontent').replaceChildren(h('div',{cls:'err'},'Não abriu a conversa: '+e.message,h('button',{onclick:()=>openChat(c)},'Tentar de novo')));return}
-  if(D.tok!==tok)return;
-  let lastDay='',lastWho='';
+  const ck=c.id+'|'+limit,old=CHATS.get(ck);let msgs,plain,first=true;
+  const draw=data=>{msgs=data.msgs;merge=data.merge||[];netBtn.hidden=merge.length<2;
+  if(merge.length>1){dsub.textContent=[...new Set(merge.map(s=>s.network))].join(' + ')+' · mesclada';
+    if(!viaFixo||!merge.some(s=>s.id===via))setVia([...msgs].reverse().find(m=>merge.some(s=>s.id===m.via))?.via||merge[0].id)}people=c.type==='group'?data.people||[]:[];atBtn.hidden=!people.length;box.replaceChildren();
+  let lastDay='',lastWho='',lastNet='';
   const byId=new Map(msgs.map(m=>[m.id,m]));
-  var plain=m=>new DOMParser().parseFromString(String(m.text||'').replace(/<br\s*\/?>|<\/(p|div|li)>/gi,' $&'),'text/html').body.textContent.trim()||(m.att||[]).map(a=>a.tr?`[áudio] "${a.tr}"`:`[${a.name||a.kind}]`).join(' ');
+  plain=m=>new DOMParser().parseFromString(String(m.text||'').replace(/<br\s*\/?>|<\/(p|div|li)>/gi,' $&'),'text/html').body.textContent.trim()||(m.att||[]).map(a=>a.tr?`[áudio] "${a.tr}"`:`[${a.name||a.kind}]`).join(' ');
   msgsTxt=msgs.slice(-8).map(m=>`${hm(m.time)} ${cleanWho(m.sender)}: ${noMxid(plain(m))}`).join('\n');
   for(const m of msgs){const d=dayOf(m.time);if(d!==lastDay){box.append(h('div',{cls:'daysep'},dayLabel(d)));lastDay=d;lastWho=''}
+    if(merge.length>1&&m.via){const n=netOf(m.via);if(n&&n!==lastNet){box.append(h('div',{cls:'via'+(m.mine?' mine':''),title:'Mensagem pelo '+n},brand(netKind(n)),n));lastNet=n;lastWho=''}}
     const att=m.att||[],cap=att.length&&att.every(a=>a.kind!=='file')&&m.text===att[0]?.name?'':m.text;
     const media=!cap&&!att.length&&m.type&&m.type!=='TEXT'?`(${String(m.type).toLowerCase()})`:'';
     const q=m.reply&&byId.get(m.reply),rx=reactRow(c,m);
     const b=h('div',{cls:'bubble'+(m.mine?' mine':'')+(att.length&&!cap?' only':''),'data-mid':m.id},!m.mine&&c.type==='group'&&m.sender!==lastWho?h('div',{cls:'who'},face(cleanWho(m.sender),m.img),cleanWho(m.sender)):'',
       m.reply?h('div',{cls:'quote',...(q&&{role:'button',tabindex:0,title:'Ir para a mensagem',onclick:()=>{const t=box.querySelector(`[data-mid="${CSS.escape(q.id)}"]`);t?.scrollIntoView({block:'center',behavior:'smooth'});t?.classList.add('flash');setTimeout(()=>t?.classList.remove('flash'),1200)}})},...(q?quoteOf(q):[h('span',{},'Resposta a uma mensagem anterior')])):'',
       ...att.map(anexo),...(cap?richText(cap):[media]),h('div',{cls:'when'},hm(m.time)),rx.row,
-      ib('reply','Responder',()=>setReply(m),'rep'),ib(h('span',{cls:'emoico'},'🙂'),'Reagir',e=>rPick(e.currentTarget,c,m,rx.draw),'rct'));
+      ib('reply','Responder',()=>setReply(m),'rep'),ib(h('span',{cls:'emoico'},'🙂'),'Reagir',e=>rPick(e.currentTarget,c,m,rx.draw),'rct'),ib('fwd','Encaminhar',()=>selMode(true,m.id),'fwdb'));
     b.addEventListener('dblclick',e=>{if(!e.target.closest('a,video,audio,.quote,.reacts,.rpick'))setReply(m)});
-    b._ag={reply:()=>setReply(m),src:'beeper',ref:'beeper:'+c.id,label:'uma mensagem do Beeper',text:`de ${cleanWho(m.sender)} na conversa "${c.title||'(sem nome)'}" (${c.network||''}, chatId ${c.id}), ${dayLabel(d)} ${hm(m.time)}: "${noMxid(plain(m)).slice(0,3000)}"`};
+    b._ag={reply:()=>setReply(m),fwd:()=>selMode(true,m.id),src:'beeper',ref:'beeper:'+c.id,label:'uma mensagem do Beeper',text:`de ${cleanWho(m.sender)} na conversa "${c.title||'(sem nome)'}" (${c.network||''}, chatId ${c.id}), ${dayLabel(d)} ${hm(m.time)}: "${noMxid(plain(m)).slice(0,3000)}"`};
     box.append(b);lastWho=m.sender}
   const more=msgs.length>=limit&&limit<200?h('button',{cls:'txt',style:'align-self:center;margin-bottom:.5rem',onclick:()=>openChat(c,Math.min(200,limit+60))},'Carregar mensagens anteriores'):'';
-  $('#dcontent').replaceChildren(more,box,msgs.length?'':empty('Sem mensagens recentes.'),h('div',{cls:'hint',style:'margin-top:.8rem;text-align:center'},'Abrir aqui não marca como lida.'));
-  requestAnimationFrame(()=>{const dc=$('#dcontent');dc.scrollTop=dc.scrollHeight});
-  ta.focus({preventScroll:true});
+  const dc=$('#dcontent'),fim=first||dc.scrollHeight-dc.scrollTop-dc.clientHeight<120;
+  dc.replaceChildren(more,box,msgs.length?'':empty('Sem mensagens recentes.'),h('div',{cls:'hint',style:'margin-top:.8rem;text-align:center'},'Abrir aqui não marca como lida.'));
+  if(fim)dc.scrollTop=dc.scrollHeight,requestAnimationFrame(()=>{dc.scrollTop=dc.scrollHeight});
+  if(sel)selDraw();
+  if(first)ta.focus({preventScroll:true});first=false};
+  if(old)draw(old);
+  let fresh;try{fresh=await api(`detail/chat?id=${encodeURIComponent(c.id)}&limit=${limit}`)}catch(e){if(D.tok===tok&&!old)$('#dcontent').replaceChildren(h('div',{cls:'err'},'Não abriu a conversa: '+e.message,h('button',{onclick:()=>openChat(c)},'Tentar de novo')));return}
+  chatGuarda(ck,fresh);
+  if(D.tok!==tok)return;
+  if(!old||chatSig(old)!==chatSig(fresh))draw(fresh);
 }
+// Encaminhar (o Beeper não tem encaminhar nativo): cada mensagem vira um ou mais envios na ordem; texto como texto, anexo com a legenda.
+const msgTxt=m=>{const t=String(m.text||'');return(/<[a-z/]/i.test(t)?new DOMParser().parseFromString(t.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li)>/gi,'$&\n'),'text/html').body.textContent:t).trim()};
+function fwdItems(m){const att=m.att||[],t=noMxid(msgTxt(m)),cap=att.length&&t===att[0]?.name?'':t;
+  if(!att.length)return cap?[{text:cap}]:[];
+  return att.filter(a=>a.u).map((a,i)=>({u:a.u,name:a.name||'',mime:a.mime||'',voice:!!a.voice,...(i===0&&cap&&{text:cap})}))}
+// Escolher para onde: até 5 conversas; as recentes aparecem na hora e a busca no Beeper completa a lista.
+function fwdPick(cur,n,cb){
+  const q=h('input',{type:'search',placeholder:'Buscar conversa ou pessoa…','aria-label':'Buscar conversa'}),list=h('div',{cls:'tasklist fwdlist'});
+  const chips=h('div',{cls:'fwdsel'}),go=h('button',{cls:'primary',disabled:true},ico('send'),h('span',{},'Encaminhar'));
+  const esc=new Map();let shown=[],k=0,t;
+  const row=x=>h('button',{type:'button',cls:'taskpick fwdrow'+(esc.has(x.id)?' on':''),'aria-pressed':String(esc.has(x.id)),
+    onclick:()=>{if(esc.has(x.id))esc.delete(x.id);else if(esc.size>=5)return toast('Até 5 conversas por vez',{bad:true});else esc.set(x.id,x);upd()}},
+    avatar(x.title,x.network,x.type==='group',x.img),h('span',{cls:'fwdt'},h('b',{},x.title||'(sem nome)'),h('small',{},[x.network,x.type==='group'?'grupo':''].filter(Boolean).join(' · '))),h('i',{cls:'fwdck','aria-hidden':'true'}));
+  const upd=()=>{list.replaceChildren(...shown.slice(0,40).map(row),...(shown.length?[]:[h('div',{cls:'hint'},'Nenhuma conversa encontrada.')]));
+    go.disabled=!esc.size;go.lastChild.textContent=esc.size>1?'Encaminhar para '+esc.size:'Encaminhar';
+    chips.replaceChildren(...[...esc.values()].map(x=>h('span',{cls:'tag'},x.title||'(sem nome)')))};
+  const find=()=>{const s=q.value.trim(),my=++k;shown=(S.d.beeper||[]).filter(x=>x.id!==cur.id&&(!s||semAc(x.title).includes(semAc(s))));upd();clearTimeout(t);
+    if(s.length>=2)t=setTimeout(async()=>{let r=[];try{r=await api('beeper?limit=20&q='+encodeURIComponent(s))}catch{}if(my!==k)return;
+      const ids=new Set(shown.map(x=>x.id));shown=[...shown,...r.filter(x=>x.id!==cur.id&&!ids.has(x.id))];upd()},250)};
+  const dlg=h('dialog',{cls:'askdlg pickdlg fwddlg','aria-label':'Encaminhar'},h('div',{cls:'planhead'},h('strong',{},`Encaminhar ${n} ${n>1?'mensagens':'mensagem'} para…`),ib('x','Fechar',()=>dlg.close())),
+    q,list,h('div',{cls:'hint'},'Vai como mensagem nova sua, na mesma ordem (o Beeper não tem o "encaminhada" do WhatsApp).'),h('div',{cls:'fwdfoot'},chips,go));
+  go.onclick=()=>{const l=[...esc.values()];dlg.close();cb(l)};
+  q.addEventListener('input',find);dlg.addEventListener('close',()=>dlg.remove());find();document.body.append(dlg);dlg.showModal();q.focus();
+}
+async function fwdSend(items,n,alvos,fora){
+  const qt=n+(n>1?' mensagens':' mensagem');
+  toast(`Encaminhando ${qt}…`);
+  for(const a of alvos){const nome=a.title||'a conversa',ult=items.at(-1);
+    const r=await run('beeper/forward',{id:a.id,items},{ok:`${qt} para ${nome}`+(fora?` · ${fora} sem conteúdo ficou de fora`:'')});
+    if(r){chatMut(a.id,x=>{x.preview={sender:'Você',text:ult.text||'📎 '+(ult.name||'mídia')};x.last=new Date().toISOString()});render('beeper')}}
+}
+// Últimas conversas abertas, na memória da página: reabrir é instantâneo e a versão nova entra por trás.
+const CHATS=new Map();
+const chatSig=d=>JSON.stringify(d.msgs.map(m=>[m.id,m.text,(m.att||[]).length,(m.reacts||[]).map(r=>r.k+r.who.length).join()]));
+function chatGuarda(k,d){CHATS.delete(k);CHATS.set(k,d);if(CHATS.size>40)CHATS.delete(CHATS.keys().next().value)}
+// Depois de carregar a coluna, deixa prontas as conversas do topo (sem marcar como lidas), uma por vez.
+let chatAquece=0;
+async function chatsAquecer(){if(Date.now()-chatAquece<120e3)return;chatAquece=Date.now();
+  const byId=new Map((S.d.beeper||[]).map(c=>[c.id,c]));
+  const vis=[...document.querySelectorAll('.item[data-key^="beeper:"]')].map(i=>byId.get(i.dataset.key.slice(7))).filter(Boolean);
+  for(const c of (vis.length?vis:S.d.beeper||[]).slice(0,8)){const k=c.id+'|40',o=CHATS.get(k);if(o&&o.last===c.last)continue;
+    try{const d=await api(`detail/chat?id=${encodeURIComponent(c.id)}&limit=40`);d.last=c.last;chatGuarda(k,d)}catch{return}}}
+// Lembrete nativo do Beeper: a conversa volta a chamar atenção na hora marcada (vale no celular e no app também).
+function remindBtn(c){
+  const b=ib('clock','',e=>remindMenu(e.currentTarget,c),'ghost');
+  const upd=()=>{const on=!!c.remind;b.classList.toggle('on',on);b.title=b.ariaLabel=on?'Lembrete: '+remindTxt(c.remind)+' (mudar ou tirar)':'Lembrar desta conversa'};upd();b._upd=upd;return b}
+const remindTxt=iso=>{const d=dayOf(iso);return(d===T?'hoje':d===addDays(T,1)?'amanhã':dayLabel(d).toLowerCase())+' às '+hm(iso)};
+const emHora=(d,hh)=>new Date(`${d}T${String(hh).padStart(2,'0')}:00:00${OFF}`).toISOString();
+function remindMenu(anchor,c){
+  const agora=Date.now(),hora=Number(hm(new Date(agora).toISOString()).slice(0,2));
+  const op=[['Em 1 hora',new Date(agora+36e5).toISOString()],['Em 3 horas',new Date(agora+3*36e5).toISOString()],
+    ...(hora<18?[['Hoje às 19h',emHora(T,19)]]:[]),['Amanhã às 8h',emHora(addDays(T,1),8)],['Próxima segunda às 8h',emHora(addDays(weekStartOf(T),7),8)]];
+  menu(anchor,[...op.map(([t,w])=>({t,ico:'clock',run:()=>remindSet(c,w,false,anchor)})),
+    {t:'Escolher data e hora…',ico:'cal',run:()=>remindPick(c,anchor)},
+    ...(c.remind?['-',{t:'Tirar o lembrete ('+remindTxt(c.remind)+')',ico:'x',run:()=>remindOff(c,anchor)}]:[])]);
+}
+async function remindSet(c,when,dismiss,btn){const prev=c.remind||null;
+  const r=await run('beeper/remind',{id:c.id,when,...(dismiss&&{dismiss:true})},{src:'beeper',apply:()=>chatMut(c.id,x=>x.remind=when),ok:'Lembrete: '+remindTxt(when),
+    undo:()=>prev?remindSet(c,prev,false,btn):remindOff(c,btn)});
+  if(r){c.remind=when;btn?._upd?.()}}
+async function remindOff(c,btn){const r=await run('beeper/unremind',{id:c.id},{src:'beeper',apply:()=>chatMut(c.id,x=>x.remind=null),ok:'Lembrete tirado'});if(r){c.remind=null;btn?._upd?.()}}
+function remindPick(c,btn){
+  const ini=c.remind||emHora(addDays(T,1),8),loc=new Date(new Date(ini).getTime()+(-3*36e5)).toISOString().slice(0,16);
+  const inp=h('input',{type:'datetime-local',value:loc,'aria-label':'Data e hora do lembrete'}),dis=h('input',{type:'checkbox'});
+  const ok=h('button',{cls:'primary'},ico('clock'),'Lembrar');
+  const dlg=h('dialog',{cls:'askdlg','aria-label':'Lembrar desta conversa'},
+    h('div',{cls:'askhead'},h('div',{cls:'askto'},h('small',{},'Lembrar de'),h('b',{},c.title||'(sem nome)')),ib('x','Cancelar',()=>dlg.close())),
+    inp,h('label',{cls:'askitens'},dis,' Cancelar se chegar mensagem nova'),
+    h('div',{cls:'row'},h('span',{cls:'hint'},'O lembrete é do próprio Beeper: aparece também no celular.'),h('div',{cls:'askbtns'},h('button',{onclick:()=>dlg.close()},'Cancelar'),ok)));
+  ok.onclick=()=>{if(!inp.value)return inp.focus();const w=new Date(inp.value+':00'+OFF).toISOString();if(new Date(w)<Date.now())return toast('Escolha uma hora no futuro',{bad:true});dlg.close();remindSet(c,w,dis.checked,btn)};
+  dlg.addEventListener('close',()=>dlg.remove());document.body.append(dlg);dlg.showModal();inp.focus()}
 
 // ================= Gaveta lateral =================
 const D={tok:0,ret:null,key:null,compose:null};
@@ -2436,13 +2626,12 @@ async function openTask(src,x){
   const save=(path,body,ok,apply)=>run(path,{id:x.id,...body},{src,apply,ok});
   title.addEventListener('change',()=>{const v=title.value.trim();if(v&&v!==x.title)save(src+'/update',{title:v},'Título salvo',()=>{x.title=v})});
   title.addEventListener('keydown',e=>{if(e.key==='Enter')title.blur()});
-  const done=isT?h('button',{cls:'primary'},ico('check'),'Concluir'):h('button',{cls:'primary as-done-btn',title:'Concluir tarefa','aria-label':'Concluir tarefa'},ico('check'),h('span',{},'Concluir'));done.onclick=()=>{closeDrawer(true);completeTask(src,x)};
+  const done=h('button',{cls:'primary as-done-btn',title:'Concluir tarefa','aria-label':'Concluir tarefa'},ico('check'),h('span',{},'Concluir'));done.onclick=()=>{closeDrawer(true);completeTask(src,x)};
   const link=x.link||(isT?`https://app.todoist.com/app/task/${x.id}`:null);
   const agBtn=h('button',{cls:'ib',title:'Mandar a um agente','aria-label':'Mandar a um agente',onclick:()=>askAgent({src,label:'a tarefa do '+META[src].t,text:`"${x.title}"`+(link?' '+link:'')})},ico('spark'));
   // Asana: título numa linha só com a marca; embaixo, projeto e ações.
-  const projTxt=h('span',{cls:'asproj'},x.project||'');
-  const top=isT?[title,h('span',{cls:'tag'},brand(src),META[src].t),x.project?h('span',{cls:'tag'},x.project):'',x.recurring?h('span',{cls:'tag'},ico('repeat'),x.dueString||'recorrente'):'',h('span',{style:'flex:1'}),agBtn,done,link?h('a',{cls:'txt',href:link,target:'_blank',rel:'noopener',style:'display:inline-flex;gap:.3rem;align-items:center;padding:.35rem .5rem;font-size:.85rem'},ico('ext'),'Abrir'):'']
-    :[h('div',{cls:'astitle'},brand('asana'),title),h('div',{cls:'asmeta'},projTxt,agBtn,done,link?h('a',{cls:'ib',href:link,target:'_blank',rel:'noopener',title:'Abrir no Asana','aria-label':'Abrir no Asana'},ico('ext')):'')];
+  const projTxt=h('span',{cls:'asproj'},isT?(x.recurring?[ico('repeat'),' '+(x.dueString||'recorrente')]:''):x.project||'');
+  const top=[h('div',{cls:'astitle'},brand(src),title),h('div',{cls:'asmeta'},projTxt,agBtn,done,link?h('a',{cls:'ib',href:link,target:'_blank',rel:'noopener',title:'Abrir no '+META[src].t,'aria-label':'Abrir no '+META[src].t},ico('ext')):'')];
   openDrawer({top,
     content:[h('div',{cls:'skel'}),h('div',{cls:'skel'})],key:src+':'+x.id});
   // Data
@@ -2462,26 +2651,57 @@ async function openTask(src,x){
   if(x.due===undefined&&det?.due!==undefined){x.due=det.due;dateIn.value=det.due||'';showD()}
   const out=[dateBlock];
   if(isT){
-    const ds=h('input',{placeholder:'ex.: toda segunda 9h, dia 5 de cada mês',value:x.recurring?x.dueString||'':''});
-    out.push(field('Data por texto (inclui repetição)',h('div',{cls:'row'},ds,tb('Aplicar',()=>{const v=ds.value.trim();if(v)save('todoist/update',{dueString:v},'Data atualizada: '+v)}))));
-    const pr=x.priority||1;
-    out.push(h('div',{cls:'field'},h('label',{},'Prioridade'),seg([[4,'P1'],[3,'P2'],[2,'P3'],[1,'P4']].map(([v,l])=>[v,l]),pr,v=>{save('todoist/update',{priority:v},'Prioridade P'+(5-v),()=>{x.priority=v});openTask(src,x)},'Prioridade')));
-    const proj=h('select',{'aria-label':'Projeto'},S.projects.map(p=>h('option',{value:p.id,selected:p.id===(det?.projectId||x.projectId)},p.inbox?'Entrada':p.name)));
-    proj.onchange=()=>{const pj=S.projects.find(p=>p.id===proj.value);pj&&moveProject(x,pj)};
-    out.push(field('Projeto',proj));
-    const lb=h('input',{value:(det?.labels||x.labels||[]).join(', '),placeholder:'separe por vírgula'});
+    out.length=0;
+    const dd=det||{};
+    // Contexto: projeto numa pílula com a cor do Todoist (o seletor muda direto lá)
+    const pid=dd.projectId||x.projectId,pj=S.projects.find(p=>p.id===pid);
+    const proj=h('select',{'aria-label':'Projeto',cls:'secao'},S.projects.map(p=>h('option',{value:p.id,selected:p.id===pid},p.inbox?'Entrada':p.name)));
+    proj.onchange=()=>{const p=S.projects.find(p=>p.id===proj.value);p&&moveProject(x,p)};
+    out.push(h('div',{cls:'asctx'},h('span',{cls:'aspill',style:`--pc:${hue(pj?.name||'Entrada')}`+(TD_COR[pj?.color]?`;--pcc:${TD_COR[pj.color]}`:''),title:'Projeto'},h('i',{cls:'dot'}),proj)));
+    // Cartão único: Entrega | Prioridade e etiquetas
+    const clr=h('button',{type:'button',cls:'ib asclr',title:'Remover data','aria-label':'Remover data',onclick:()=>{setD(null);tint()}},ico('x'));
+    if(!x.recurring)quick.lastChild.remove();
+    const tint=()=>{const v=dateIn.value;pick.classList.toggle('hoje',v===T);pick.classList.toggle('late',!!v&&v<T);clr.hidden=!v||!!x.recurring};tint();
+    dateIn.addEventListener('change',tint);quick.addEventListener('click',()=>setTimeout(tint));
+    const ds=h('input',{cls:'tdtexto',placeholder:'ou digite: toda segunda 9h… (Enter)','aria-label':'Data por texto',value:x.recurring?x.dueString||'':''});
+    ds.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const v=ds.value.trim();if(v)save('todoist/update',{dueString:v},'Data atualizada: '+v)});
+    let pr=x.priority||1;
+    const prs=prioSeg(pr,v=>{if(v===pr)return;const old=pr;pr=v;prs.set(v);save('todoist/update',{priority:v},'Prioridade P'+(5-v),()=>{x.priority=v}).then(r=>{if(!r&&pr===v){pr=old;prs.set(old)}})});
+    const lb=h('input',{value:(dd.labels||x.labels||[]).join(', '),placeholder:'separe por vírgula','aria-label':'Etiquetas'});
     lb.addEventListener('change',()=>{const l=lb.value.split(',').map(s=>s.trim().replace(/^@/,'')).filter(Boolean);save('todoist/update',{labels:l},'Etiquetas salvas',()=>{x.labels=l})});
-    out.push(field('Etiquetas',lb));
-    const desc=h('textarea',{rows:5,cls:'ask-close',placeholder:'Descrição, links, contexto…'},'');desc.value=det?.description??x.description??'';desc.dataset.saved='1';
-    desc.addEventListener('input',()=>delete desc.dataset.saved);
+    out.push(h('div',{cls:'ascard'},
+      h('div',{cls:'ascell'},h('div',{cls:'aslbl'},x.recurring?'Próxima vez':'Entrega'),h('div',{cls:'asdate'},pick,clr,quick),ds,
+        x.recurring?h('div',{cls:'hint'},'Repete: '+(x.dueString||'recorrente')+'. Mudar a data mantém a repetição a partir do novo dia.'):''),
+      h('div',{cls:'ascell'},h('div',{cls:'aslbl'},'Prioridade'),prs,h('div',{cls:'aslbl'},'Etiquetas'),lb)));
+    // Descrição: leitura com links; um clique abre a edição (salva ao sair ou com Ctrl+Enter)
+    const desc=h('textarea',{rows:4,cls:'ask-close',placeholder:'Descrição, links, contexto…','aria-label':'Descrição'});desc.value=dd.description??x.description??'';desc.dataset.saved='1';
+    const dview=h('div',{cls:'asnotes prose',tabindex:0,role:'button',title:'Clique para editar','aria-label':'Descrição: clique para editar'});
+    const dGrow=()=>{desc.style.height='auto';desc.style.height=Math.min(desc.scrollHeight+2,420)+'px'};
+    const dShow=()=>{const v=desc.value.trim();dview.hidden=!v;desc.hidden=!!v;if(v)dview.replaceChildren(...linkify(desc.value))};
+    const dEdit=()=>{dview.hidden=true;desc.hidden=false;dGrow();desc.focus()};
+    dview.addEventListener('click',e=>{if(!e.target.closest('a')&&!getSelection()?.toString())dEdit()});
+    dview.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dEdit()}});
+    desc.addEventListener('input',()=>{delete desc.dataset.saved;dGrow()});
     desc.addEventListener('change',()=>{save('todoist/update',{description:desc.value},'Descrição salva',()=>{x.description=desc.value});desc.dataset.saved='1'});
-    out.push(field('Descrição',desc,'Salva quando você sai do campo.'));
-    const cl=h('div',{},(det?.comments||[]).map(c=>h('div',{cls:'comment'},h('small',{},c.at?dayLabel(dayOf(c.at))+' '+hm(c.at):''),c.text?h('div',{cls:'prose'},...linkify(c.text)):'',c.file?tdFile(c.file):'')));
-    const cin=h('textarea',{rows:2,placeholder:'Novo comentário…'});
+    desc.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==desc&&desc.value.trim())dShow()},200));
+    desc.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();desc.blur()}});
+    dShow();
+    out.push(h('div',{cls:'field'},h('label',{},'Descrição'),dview,desc,h('div',{cls:'hint'},'Clique no texto para editar. Salva ao sair do campo ou com Ctrl+Enter.')));
     out.push(relBlock('todoist:'+x.id));
-    out.push(h('div',{cls:'field'},h('label',{},'Comentários'),cl,cin,h('div',{},tb('Comentar',async()=>{const v=cin.value.trim();if(!v)return;if(await run('todoist/comment',{id:x.id,text:v},{ok:'Comentário adicionado'})){cl.append(h('div',{cls:'comment'},h('small',{},'agora'),h('div',{cls:'prose'},v)));cin.value=''}}))));
+    // Comentários no corpo; a caixa de comentar fica fixa no rodapé (Ctrl/Cmd+Enter envia)
+    const com=c=>h('div',{cls:'comment'},h('small',{cls:'cwho'},h('time',{},c.at?dayLabel(dayOf(c.at))+' '+hm(c.at):'agora')),c.text?h('div',{cls:'prose'},...linkify(c.text)):'',c.file?tdFile(c.file):'');
+    const cl=h('div',{},(dd.comments||[]).map(com));
+    out.push(h('div',{cls:'field'},h('label',{},`Comentários${dd.comments?.length?' · '+dd.comments.length:''}`),cl));
+    const cin=h('textarea',{rows:1,placeholder:'Comentar…','aria-label':'Novo comentário'});
+    const grow=()=>{cin.style.height='auto';const hh=cin.scrollHeight+cin.offsetHeight-cin.clientHeight;cin.style.height=Math.min(hh,200)+'px';cin.style.overflowY=hh>200?'auto':'hidden'};cin.addEventListener('input',grow);
+    const enviar=async()=>{const v=cin.value.trim();if(!v||sendC.disabled)return;sendC.disabled=true;const r=await run('todoist/comment',{id:x.id,text:v},{ok:'Comentário adicionado'});sendC.disabled=false;
+      if(r){cl.append(com({text:v}));cin.value='';grow();cl.lastChild.scrollIntoView({block:'nearest',behavior:'smooth'})}};
+    const sendC=h('button',{cls:'primary sendbtn',title:'Comentar (Ctrl+Enter)','aria-label':'Comentar',onclick:enviar},ico('send'));
+    cin.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();enviar()}});
+    $('#dcompose').replaceChildren(h('div',{cls:'cbar'},cin,sendC));
   }else{
     const d=det||{},when=a=>dayLabel(dayOf(a))+' '+hm(a);
+    for(const [n,u] of Object.entries(d.fotos||{}))FOTOS.set(n,u);
     // Pessoas: primeiro quem já está na tarefa, depois a busca no Asana (só nomes).
     const gente=d.people||[];
     const pessoas=async q=>{const loc=porNome(gente,q);if(!q)return loc;await new Promise(r=>setTimeout(r,180));
@@ -2567,8 +2787,14 @@ async function openTask(src,x){
     anx.append(h('button',{type:'button',cls:'asvazio',onclick:()=>fin.click()},'Arraste um arquivo aqui ou clique para anexar'));
     out.push(anx,relBlock('asana:'+x.id));
     // Comentários: lista no corpo; a caixa de comentar fica fixa no rodapé (Ctrl/Cmd+Enter envia)
+    // Arquivo enviado junto com um comentário: o Asana guarda como anexo da tarefa, segundos antes do comentário.
+    // Mostra também dentro do comentário (até 5 min antes dele), como o próprio Asana faz.
+    const tms=x=>new Date(x).getTime(),anxDe=new Map();
+    for(const f of d.files||[]){if(!f.at)continue;const c=(d.comments||[]).filter(c=>c.at&&tms(c.at)>=tms(f.at)&&tms(c.at)-tms(f.at)<=3e5).sort((a,b)=>tms(a.at)-tms(b.at))[0];
+      if(c)anxDe.set(c,[...(anxDe.get(c)||[]),f])}
+    const comAnx=c=>{const l=anxDe.get(c);if(!l)return'';const box=h('div',{cls:'anexos canx'},h('label',{hidden:true}),h('div',{cls:'thumbs'}),h('div',{cls:'files'}));l.forEach(f=>asAnexoAdd(box,f));return box};
     const com=c=>{const ids=asAssets(c.text),t=(c.text||'').replace(AS_ASSET,'').trim();
-      return h('div',{cls:'comment'},h('small',{cls:'cwho'},face(c.author),h('b',{},c.author),h('time',{},c.at?when(c.at):'agora')),t?h('div',{cls:'prose'},...comPilulas(t,[...(c.mentions||[]),...gente.map(p=>p.name)])):'',...ids.map(asImg))};
+      return h('div',{cls:'comment'},h('small',{cls:'cwho'},face(c.author),h('b',{},c.author),h('time',{},c.at?when(c.at):'agora')),t?h('div',{cls:'prose'},...comPilulas(t,[...(c.mentions||[]),...gente.map(p=>p.name)])):'',...ids.map(asImg),comAnx(c))};
     const cl=h('div',{},(d.comments||[]).map(com));
     const cin=h('textarea',{rows:1,placeholder:'Comentar… (@ marca alguém)','aria-label':'Novo comentário'});
     const grow=()=>{cin.style.height='auto';const hh=cin.scrollHeight+cin.offsetHeight-cin.clientHeight;cin.style.height=Math.min(hh,200)+'px';cin.style.overflowY=hh>200?'auto':'hidden'};cin.addEventListener('input',grow);
@@ -2590,7 +2816,7 @@ function openTaskForm(src,preset={}){
   const title=h('input',{value:preset.title||'',placeholder:'O que precisa ser feito?'});
   const date=h('input',{type:'date',value:preset.due||''});
   const notes=h('textarea',{rows:4,placeholder:isT?'Descrição (opcional)':'Notas (opcional)'});
-  let pr=1;const prs=isT?seg([[4,'P1'],[3,'P2'],[2,'P3'],[1,'P4']],1,v=>{pr=v;$$('button',prs).forEach((b,i)=>b.classList.toggle('on',[4,3,2,1][i]===v))},'Prioridade'):null;
+  let pr=1;const prs=isT?prioSeg(1,v=>{pr=v;prs.set(v)}):null;
   const proj=isT?h('select',{},S.projects.map(p=>h('option',{value:p.id},p.inbox?'Entrada':p.name))):null;
   const ds=isT?h('input',{placeholder:'ou por texto: toda sexta, dia 10…'}):null;
   const go=h('button',{cls:'primary'},ico('plus'),'Criar tarefa');
@@ -2922,7 +3148,7 @@ async function agMenu(anchor,info){
   // Nada sai direto: cada opção abre a janela de instruções com o item já citado.
   const ask=a=>()=>askAgent(info,a.id),rk=agRank(info.src),top=rk.filter(canAsk).slice(0,4),off=rk.filter(a=>!canAsk(a)&&agDefs(info.src).includes(a.id));
   menu(anchor,[
-    info.reply?{t:'Responder',ico:'reply',run:info.reply}:null,info.reply?'-':null,
+    info.reply?{t:'Responder',ico:'reply',run:info.reply}:null,info.fwd?{t:'Encaminhar…',ico:'fwd',run:info.fwd}:null,info.reply||info.fwd?'-':null,
     ...top.map(a=>({t:'Pedir a '+(a.lead?'canal ':'')+a.name+'…',av:a.lead?chAv(a):agAv(a),run:ask(a)})),
     ...off.map(a=>({t:a.name+': ligue Local scripts',av:agAv(a),off:true})),
     top.length||off.length?'-':null,
@@ -2949,8 +3175,8 @@ async function askAgent(info,targetId){
     h('div',{cls:'askabout'},h('small',{},(info.label||'Item').replace(/^./,m=>m.toUpperCase())),h('div',{},info.text)),
     ta,
     info.itens?h('label',{cls:'askitens'},inc,' Anexar os itens que a coluna mostra agora'):'',
-    h('div',{cls:'row'},h('span',{cls:'hint'},offDef?offDef.name+' ainda não aceita pedidos de fora (Permissões → Local scripts)':'Ctrl+Enter envia · a resposta aparece em Agentes'),h('span',{style:'flex:1'}),
-      h('button',{onclick:()=>dlg.close()},'Cancelar'),send));
+    h('div',{cls:'row'},h('span',{cls:'hint'},offDef?offDef.name+' ainda não aceita pedidos de fora (Permissões → Local scripts)':'Ctrl+Enter envia · a resposta aparece em Agentes'),
+      h('div',{cls:'askbtns'},h('button',{onclick:()=>dlg.close()},'Cancelar'),send)));
   const go=async()=>{const instr=ta.value.trim();if(!instr)return ta.focus();send.disabled=true;
     const text=instr+'\n\n---\n'+about+(inc.checked&&info.itens?'\n\n'+info.itens:''),a=agById(sel.value),c=AG.chs.find(c=>c.id===sel.value);
     const ab=about.slice(0,600);try{if(c)await chSend(c,text,info.ref,ab);else if(a)await agSend(a,text,info.ref,ab);else throw new Error('escolha um agente');agUse(info.src,sel.value);
@@ -3042,7 +3268,7 @@ function auAgenda(r){
   const s={daily:`todo dia ${t}`,weekdays:`seg a sex ${t}`,weekly:`semanal, ${AU_DOW[a.weekday]??'?'} ${t}`,monthly:`todo mês, dia ${a.day} ${t}`,
     once:a.date?`uma vez, ${a.date.split('-').reverse().join('/')} ${t}`:'uma vez',custom:`cron ${a.expression||''}`,hourly:'de hora em hora',
     advanced:[a.dias?.length?'dia '+a.dias.join(', '):'',a.months?.length?'de '+a.months.map(m=>AU_MES[m-1]).join(', '):'',t].filter(Boolean).join(' ')}[a.kind];
-  return(s||a.kind||'—')+(r.fuso&&!/Fortaleza|Sao_Paulo/.test(r.fuso)?` (${r.fuso})`:'');
+  return(s||a.kind||'—')+(r.fuso&&!/Sao_Paulo/.test(r.fuso)?` (${r.fuso})`:'');
 }
 const auRotFalhou=r=>!!r.ultima?.status&&!/^(succeeded|success|running|no_update|skipped)$/.test(r.ultima.status);
 const auTimFalhou=t=>!!t.resultado&&t.resultado!=='success';

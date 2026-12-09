@@ -150,13 +150,17 @@ const detail = {
   asanabusca: ({q = ''}) => [...asana.filter(t => t.title.toLowerCase().includes(q.toLowerCase())), ...[{id: 'as90', title: 'Revisar contrato do fornecedor de uniformes', project: 'Compras', who: 'Ana Souza'}, {id: 'as91', title: 'Contrato de manutenção do ar-condicionado', project: 'Operações', who: 'Carlos Lima', done: true}].filter(t => t.title.toLowerCase().includes(q.toLowerCase()))],
   asanapessoas: ({q = ''}) => { const n = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
     return [['2000000001', 'Ana Souza'], ['2000000002', 'Bruno Costa'], ['2000000003', 'Carla Mendes'], ['2000000004', 'Diego Alves']].map(([id, name]) => ({id, name})).filter(p => n(p.name).split(' ').some(w => w.startsWith(n(q)))); },
-  todoist: ({id}) => { const t = todoist.find(x => x.id === id) || {}; return {...t, due: t.due && {date: t.due, string: t.dueString, is_recurring: t.recurring}, comments: []}; },
+  todoist: ({id}) => { const t = todoist.find(x => x.id === id) || {}; return {...t, due: t.due && {date: t.due, string: t.dueString, is_recurring: t.recurring}, labels: id === 'td1' ? ['ligações', 'financeiro'] : t.labels,
+    description: id === 'td1' ? 'Confirmar o envio do informe de rendimentos e perguntar sobre o carnê-leão.\nPortal: https://exemplo.com/contador' : t.description,
+    comments: id === 'td1' ? [{at: new Date(Date.now() - 864e5).toISOString(), text: 'Ele pediu para ligar depois das 10h.'}, {at: new Date(Date.now() - 36e5).toISOString(), text: 'Separei os comprovantes na pasta do Drive.'}] : []}; },
   chat: ({id}) => { const c = beeper.find(x => x.id === id) || {title: ''}; const p = c.preview?.sender || c.title;
-    return {people: [{id: 'u1', name: p}], msgs: [
+    // Júlia: conversa mesclada (WhatsApp + Instagram), para mostrar a rede de cada mensagem e o "enviar por"
+    const M = c.title === 'Júlia' ? [{id: 'c6w', network: 'WhatsApp'}, {id: 'c6i', network: 'Instagram'}] : null, V = ['c6w', 'c6w', 'c6i', 'c6i'];
+    return {people: [{id: 'u1', name: p}], ...(M && {merge: M}), msgs: [
       {id: 'x1', sender: p, senderId: 'u1', mine: false, text: 'Oi! Tudo certo para hoje?', type: 'TEXT', time: minAtras(30), key: '1', reply: null, att: [], reacts: [{k: '👍', who: ['Você'], mine: true}]},
       {id: 'x2', sender: 'Você', senderId: 'me', mine: true, text: 'Tudo certo, confirmado 👍', type: 'TEXT', time: minAtras(25), key: '2', reply: null, att: [], reacts: [{k: '❤️', who: [p, 'Ana'], mine: false}, {k: '😂', who: [p], mine: false}]},
       {id: 'x3', sender: p, senderId: 'u1', mine: false, text: c.preview?.text || '', type: 'TEXT', time: c.last, key: '3', reply: null, att: []},
-      {id: 'x4', sender: p, senderId: 'u1', mine: false, text: '', type: 'FILE', time: c.last, key: '4', reply: null, att: [{kind: 'img', u: 'mxc://demo/foto1', mime: 'image/webp', name: 'foto.webp', w: 1200, h: 750, size: 48000}, {kind: 'file', u: 'mxc://demo/pdf1', mime: 'application/pdf', name: 'Orcamento-demo.pdf', size: 1200}]}]}; },
+      {id: 'x4', sender: p, senderId: 'u1', mine: false, text: '', type: 'FILE', time: c.last, key: '4', reply: null, att: [{kind: 'img', u: 'mxc://demo/foto1', mime: 'image/webp', name: 'foto.webp', w: 1200, h: 750, size: 48000}, {kind: 'file', u: 'mxc://demo/pdf1', mime: 'application/pdf', name: 'Orcamento-demo.pdf', size: 1200}]}].map((m, i) => M ? {...m, via: V[i]} : m)}; },
   agente: ({id}) => { const f = FIXO.get(id); if (f) return {...f, answer: null, error: null};
     const r = respostas.get(id), t = r ? Date.now() - r.t : 1e9;
     return t < 3000 ? {status: 'queued', answer: null, error: null} : t < 12000 ? {status: 'running', answer: null, error: null}
@@ -196,6 +200,7 @@ BANCO.novo('agente:demo-r1', 'agente', 'Resumir as propostas da formatura', 'Ass
 BANCO.ligar('asana:' + asana[0].id, 'beeper:' + beeper[1].id, 'anexo');
 BANCO.ligar('asana:' + asana[0].id, 'agente:demo-r1', 'pedido');
 BANCO.registrar('asana/complete', {id: 'as80'}); BANCO.registrar('gmail/archive', {account: 'andre', threadId: gmail.inbox.andre[0]?.threadId});
+beeper[1].remind = new Date(Date.now() + 864e5).toISOString().slice(0, 13) + ':00:00.000Z';
 BANCO.registrar('asana/comment', {id: asana[0].id}); BANCO.registrar('beeper/pin', {id: beeper[0].id});
 http.createServer(async (req, res) => {
   // /c/<chave>/… é o endereço do cartão do chat; na demonstração qualquer chave serve.
@@ -212,7 +217,7 @@ http.createServer(async (req, res) => {
     if (path === 'agente/enviar' || path === 'canal/enviar') { const id = randomUUID(); const agx = AG.find(a => a.id === b.agentId);
       BANCO.novo('agente:' + id, 'agente', String(b.text || '').split('\n')[0], agx?.name || 'agente', {agentId: b.agentId, id}); if (b.item) BANCO.ligar(b.item, 'agente:' + id, 'pedido'); BANCO.registrar(path, b, agx?.name || 'agente');
       respostas.set(id, {t: Date.now(), q: String(b.text || '').split('\n\n---\n')[0]}); return send(res, 200, {ok: true, result: {id, status: 'queued', position: 1, relay: ag('maestro') || AG[0]}}); }
-    if (path.startsWith('asana/')) console.log('POST', path, JSON.stringify(p), JSON.stringify(b));
+    if (/^(asana|beeper)\//.test(path)) console.log('POST', path, JSON.stringify(p), JSON.stringify(b));
     if (path === 'vinculo/ligar') { BANCO.ligar(b.a, b.b, 'manual'); return send(res, 200, {ok: true, result: null}); }
     if (path === 'vinculo/desligar') { BANCO.desligar(b.a, b.b); return send(res, 200, {ok: true, result: null}); }
     if (path === 'diario/desfazer') { try { const inv = BANCO.paraDesfazer(b.id); BANCO.marcarDesfeito(b.id, inv); return send(res, 200, {ok: true, result: {acao: inv.acao}}); } catch (e) { return send(res, 502, {error: e.message}); } }

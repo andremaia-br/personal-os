@@ -118,9 +118,9 @@ O que move o Personal OS é um padrão: **qualquer fonte vira uma coluna, e qual
 ![E-mail aberto na gaveta lateral, com Responder, Encaminhar e Mandar a um agente](docs/img/10-email.webp)
 
 - **Agenda** em dia, semana e mês, com arrastar e redimensionar eventos, aceitar e recusar convites.
-- **Tarefas** do Asana e do Todoist agrupadas por prazo ou projeto. O Asana abre com subtarefas, campos, comentários e anexos.
+- **Tarefas** do Asana e do Todoist agrupadas por prazo ou projeto. O Asana abre com subtarefas, campos, comentários com as imagens anexadas e fotos das pessoas. O Todoist abre num cartão no mesmo estilo, com prioridade por cor de urgência (vermelho, amarelo, verde).
 - **E-mail** com a versão original (cores, botões, imagens pelo próprio servidor) ou só texto. Dá para responder, encaminhar, arquivar e mandar para a lixeira.
-- **Mensagens** do Beeper com fotos, áudios transcritos, respostas e menções, sem marcar a conversa como lida ao abrir.
+- **Mensagens** do Beeper com fotos, áudios transcritos, respostas e menções, sem marcar a conversa como lida ao abrir. Dá para encaminhar uma ou várias mensagens de uma vez para até 5 conversas, marcar o lembrete nativo do Beeper e, em conversas mescladas (a mesma pessoa no WhatsApp e no Instagram, por exemplo), ver de que rede veio cada mensagem e escolher por qual enviar.
 - **Desfazer** em quase toda ação, **Ctrl+K** para buscar em tudo, **Meu dia** (foco, hábitos e notas), pomodoro e uma tela de automações, só de leitura.
 - **Mini banco local** (`pos.db`, SQLite nativo do Node): busca instantânea que acha também concluídos e itens antigos, sem acento; bloco **Relacionados** que liga e-mail, tarefa, evento, conversa e pedido a agente; **O que fiz hoje**, com Desfazer que sobrevive a recarregar a página. Guarda só títulos e trechos curtos e apaga tudo com mais de 90 dias.
 - Colunas recolhem em lombada, reordenam e maximizam.

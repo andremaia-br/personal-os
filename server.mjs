@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {readFileSync, writeFileSync, renameSync, existsSync, mkdtempSync, mkdirSync, chmodSync, rmSync, createWriteStream, statSync} from 'node:fs';
+import {readFileSync, writeFileSync, renameSync, existsSync, mkdtempSync, mkdirSync, chmodSync, rmSync, createWriteStream, statSync, readdirSync} from 'node:fs';
 import {execFile, spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {gzipSync, brotliCompressSync, constants as Z} from 'node:zlib';
@@ -68,6 +68,18 @@ const asana = (path, opts = {}) => jsonFetch('https://app.asana.com/api/1.0' + p
 }).then(d => d.data);
 let asanaWorkspace;
 const workspace = async () => asanaWorkspace ??= (await asana('/users/me?opt_fields=workspaces')).workspaces[0].gid;
+// Lista longa do Asana: segue as páginas (até 2.000 itens).
+async function asanaTudo(path) {
+  const out = [];
+  let offset = '';
+  for (let i = 0; i < 20; i++) {
+    const r = await jsonFetch('https://app.asana.com/api/1.0' + path + (path.includes('?') ? '&' : '?') + 'limit=100' + (offset && '&offset=' + offset),
+      {headers: {Authorization: 'Bearer ' + ASANA_TOKEN}});
+    out.push(...r.data);
+    if (!(offset = r.next_page?.offset || '')) break;
+  }
+  return out;
+}
 const asanaPut = (id, data) => asana(`/tasks/${id}`, {method: 'PUT', body: JSON.stringify({data})});
 
 // Todoist
@@ -93,9 +105,65 @@ async function todoistAll(path) {
 }
 
 // Beeper (CLI oficial via wrapper; o token fica com o usuário beeper)
+// Dois processos "beeper rpc" ficam abertos: cada chamada responde em ~0,3 s em vez de ~0,7 s (sem partida do programa).
+// Cada processo atende um pedido por vez. Ordem: abrir conversa e enviar, depois listas, depois fotos e mídias
+// (estas usam no máximo 2 dos 3 processos, para abrir conversa nunca esperar por elas). Se o rpc falhar,
+// leituras voltam ao modo antigo (um programa por chamada); envios não, para nunca mandar duas vezes.
+const RPC = [], FILA = [];
+let rpcN = 0;
+function rpcNovo() {
+  const p = spawn('beeper-agent', ['rpc'], {cwd: '/tmp', stdio: ['pipe', 'pipe', 'ignore']});
+  const w = {p, job: null, buf: ''};
+  p.stdout.setEncoding('utf8');
+  p.stdout.on('data', b => {
+    w.buf += b;
+    for (let i; (i = w.buf.indexOf('\n')) >= 0;) {
+      const line = w.buf.slice(0, i); w.buf = w.buf.slice(i + 1);
+      let r; try { r = JSON.parse(line); } catch { continue; }
+      const job = w.job; if (!job || r.id !== job.n) continue;
+      w.job = null; clearTimeout(job.t); job.ok(r); rpcProximo();
+    }
+  });
+  const morre = () => { const i = RPC.indexOf(w); if (i >= 0) RPC.splice(i, 1); const job = w.job; w.job = null;
+    if (job) { clearTimeout(job.t); job.fail(Object.assign(new Error('Beeper não respondeu'), {rpc: true})); } rpcProximo(); };
+  p.on('exit', morre); p.on('error', morre); p.stdin.on('error', () => {});
+  RPC.push(w); return w;
+}
+function rpcProximo() {
+  while (FILA.length) {
+    const midias = RPC.filter(x => x.job?.prio === 2).length;
+    const i = FILA.findIndex(j => j.prio < 2 || midias < 2);
+    if (i < 0) return;
+    const w = RPC.find(x => !x.job) || (RPC.length < 3 ? rpcNovo() : null);
+    if (!w) return;
+    const [job] = FILA.splice(i, 1); job.n = ++rpcN; w.job = job;
+    job.t = setTimeout(() => w.p.kill(), 45000);
+    w.p.stdin.write(JSON.stringify({id: job.n, args: job.args}) + '\n');
+  }
+}
+const rpc = (args, prio) => new Promise((ok, fail) => { const i = FILA.findIndex(j => j.prio > prio);
+  FILA.splice(i < 0 ? FILA.length : i, 0, {args, prio, ok, fail}); rpcProximo(); });
+const LEITURA = a => /^(chats|messages)$/.test(a[0]) && /^(list|search|show)$/.test(a[1]);
+// Mídia do Beeper (foto, vídeo, áudio, arquivo) pelo rpc: o usuário beeper grava numa pasta nossa (só escrita para ele), lemos e apagamos.
+async function midiaBeeper(u, maxBuffer) {
+  const dir = mkdtempSync('/tmp/pos-md-');
+  try {
+    chmodSync(dir, 0o733);
+    let r; try { r = await rpc(['media', 'download', u, '-o', dir, '--json', '-q'], 2); }
+    catch (e) { if (!e.rpc) throw e; return (await run('beeper-agent', ['media', 'download', u, '-o', '-', '-q'], {cwd: '/tmp', timeout: 120000, maxBuffer, encoding: 'buffer'})).stdout; }
+    const nome = readdirSync(dir)[0];
+    if (!nome) { let m = ''; try { m = JSON.parse(r.stdout).error?.message; } catch {} throw new Error(m || 'mídia indisponível'); }
+    const buf = readFileSync(dir + '/' + nome);
+    if (buf.length > maxBuffer) throw new Error('grande demais');
+    return buf;
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+}
 async function beeper(...args) {
-  const {stdout} = await run('beeper-agent', [...args, '--json', '-q'], {cwd: '/tmp', timeout: 45000, maxBuffer: 20e6});
-  const d = JSON.parse(stdout);
+  const a = [...args, '--json', '-q'];
+  let out;
+  try { const r = await rpc(a, args[0] === 'chats' && /^(list|search)$/.test(args[1]) ? 1 : 0); out = r.stdout || r.stderr; }
+  catch (e) { if (!e.rpc || !LEITURA(args)) throw e; out = (await run('beeper-agent', a, {cwd: '/tmp', timeout: 45000, maxBuffer: 20e6}).catch(x => x)).stdout; }
+  let d; try { d = JSON.parse(out); } catch { throw new Error('Beeper não respondeu'); }
   if (d.success === false) throw new Error(d.error?.message || 'Beeper falhou');
   return d.data;
 }
@@ -103,11 +171,14 @@ async function beeper(...args) {
 const mxc = u => /^mxc:\/\/[\w.-]+\/[\w-]+$/.test(u || '') ? u : (m => m ? `mxc://${m[1]}/${m[2]}` : null)(String(u || '').match(/\/media\/([\w.-]+)\/([\w-]+)$/));
 // Conversa individual sem foto própria: usa a foto da outra pessoa.
 const fotoChat = c => mxc(c.imgURL) || (c.type === 'single' ? mxc(c.participants?.items?.find(p => !p.isSelf && p.imgURL)?.imgURL) : null);
+// Lembrete do Beeper ("Lembrar"): só a hora; vem vazio quando não há lembrete.
+const lembrete = r => { const v = r?.remindAtMs ?? r?.remindAt ?? r?.when; if (v == null || v === '') return null;
+  const t = new Date(typeof v === 'string' && /^\d+$/.test(v) ? +v : v); return isNaN(t) ? null : t.toISOString(); };
 const chatOut = c => ({id: c.id, title: c.title, network: c.network, type: c.type, unread: c.unreadCount, muted: c.isMuted, pinned: c.isPinned,
-  archived: c.isArchived, last: c.lastActivity, img: fotoChat(c), preview: c.preview && {sender: c.preview.isSender ? 'Você' : c.preview.senderName, text: c.preview.text}});
+  archived: c.isArchived, last: c.lastActivity, img: fotoChat(c), remind: lembrete(c.reminder), preview: c.preview && {sender: c.preview.isSender ? 'Você' : c.preview.senderName, text: c.preview.text}});
 
 // Cache em memória: responde na hora com o último dado e atualiza por trás quando ficou velho.
-const TTL = {canais: 60e3, agenda: 120e3, asana: 60e3, todoist: 60e3, gmail: 60e3, beeper: 30e3, projects: 600e3, automacoes: 60e3, agentes: 60e3, habitos: 60e3};
+const TTL = {canais: 60e3, agenda: 120e3, asana: 60e3, todoist: 60e3, gmail: 60e3, beeper: 30e3, beeperinfo: 600e3, projects: 600e3, automacoes: 60e3, agentes: 60e3, habitos: 60e3};
 const cache = new Map();
 function cached(source, key, fn, fresh) {
   const k = source + '|' + key, hit = cache.get(k), now = Date.now();
@@ -330,7 +401,9 @@ const detail = {
   thread: ({account: a, id}) => google('gmail_getThread', {account: account(a), threadId: id, maxBodyCharsPerMessage: 60000, includeHtml: true}),
   async chat({id, limit}) {
     const [msgs, info] = await Promise.all([beeper('messages', 'list', '--chat', id, '--limit', String(clamp(limit, 1, 200, 40))),
-      beeper('chats', 'show', '--chat', id).catch(() => null)]);
+      cached('beeperinfo', 'show|' + id, () => beeper('chats', 'show', '--chat', id)).catch(() => null)]);
+    // Conversa mesclada: a linha do tempo já vem junta; cada mensagem diz de qual conversa de dentro veio (rede).
+    const merge = (await subConversas(info)).map(s => ({id: s.id, network: s.network, last: s.lastActivity || null}));
     const foto = new Map((info?.participants?.items || []).map(p => [p.id, mxc(p.imgURL)]));
     const anexo = a => ({kind: a.type === 'img' || /^image\//.test(a.mimeType || '') ? (a.isSticker ? 'sticker' : 'img') : a.type === 'video' || /^video\//.test(a.mimeType || '') ? 'video'
       : a.type === 'audio' || /^audio\//.test(a.mimeType || '') ? 'audio' : 'file', name: a.fileName || '', mime: a.mimeType || '', size: a.fileSize || 0,
@@ -346,20 +419,20 @@ const detail = {
         x.who.push(eu.has(r.participantID) ? 'Você' : nome.get(r.participantID) || ''); return g.set(r.reactionKey, x); }, new Map()).values()];
     noBanco('chat', () => BANCO.detalhe('beeper:' + id, msgs.filter(m => m.text && m.type !== 'REACTION').slice(-40).map(m => String(m.text).slice(0, 200)).join(' · '),
       people.map(p => p.name).join(', ')));
-    return {people, msgs: msgs.filter(m => m.type !== 'REACTION' && !m.isDeleted)
-      .map(m => ({id: m.id, sender: m.isSender ? 'Você' : m.senderName, senderId: m.senderID, img: foto.get(m.senderID) || null, mine: m.isSender, text: m.text, type: m.type,
+    return {people, merge, msgs: msgs.filter(m => m.type !== 'REACTION' && !m.isDeleted)
+      .map(m => ({id: m.id, ...(merge.length && {via: m.chatID}), sender: m.isSender ? 'Você' : m.senderName, senderId: m.senderID, img: foto.get(m.senderID) || null, mine: m.isSender, text: m.text, type: m.type,
         time: m.timestamp, key: m.sortKey, reply: m.linkedMessageID || null, att: (m.attachments || []).map(anexo), reacts: reacoes(m.reactions)}))
       .sort((a, b) => a.time.localeCompare(b.time))};
   },
   event: ({account: a, id}) => google('calendar_getEvent', {account: account(a), eventId: id}),
   async asana({id}) {
     if (!/^\d+$/.test(String(id || ''))) throw new Error('tarefa inválida');
-    const F ='name,completed,notes,html_notes,due_on,due_at,start_on,permalink_url,created_at,modified_at,created_by.name,assignee.name,followers.name,parent.name,tags.name,'
+    const F ='name,completed,notes,html_notes,due_on,due_at,start_on,permalink_url,created_at,modified_at,created_by.name,assignee.name,assignee.photo.image_60x60,followers.name,followers.photo.image_60x60,parent.name,tags.name,'
       + 'memberships.project.name,memberships.project.color,memberships.section.name,custom_fields.name,custom_fields.display_value,dependencies.name,dependents.name,num_likes';
     const [t, subs, stories, files] = await Promise.all([
       asana(`/tasks/${id}?opt_fields=${F}`),
       asana(`/tasks/${id}/subtasks?opt_fields=name,completed,due_on`),
-      asana(`/tasks/${id}/stories?opt_fields=type,text,html_text,created_by.name,created_at&limit=100`).catch(() => []),
+      asanaTudo(`/tasks/${id}/stories?opt_fields=type,text,html_text,created_by.name,created_by.photo.image_60x60,created_at`).catch(() => []),
       asana(`/attachments?parent=${id}&opt_fields=name,host,size,view_url,created_at`).catch(() => [])]);
     const nm = l => (l || []).map(x => ({id: x.gid, title: x.name}));
     const story = x => ({id: x.gid, author: x.created_by?.name || 'Asana', at: x.created_at, text: comMencao(x), mentions: mencoesDe(x.html_text).map(m => m.name)});
@@ -382,6 +455,9 @@ const detail = {
       subtasks: subs.map(s => ({id: s.gid, title: s.name, done: s.completed, due: s.due_on})),
       comments: stories.filter(x => x.type === 'comment').map(story),
       history: stories.filter(x => x.type !== 'comment').map(story),
+      // Fotos do perfil do Asana (nome → endereço); a página carrega pelo /api/img do servidor.
+      fotos: Object.fromEntries([t.assignee, ...(t.followers || []), ...stories.map(x => x.created_by)]
+        .filter(u => u?.name && /^https:\/\//.test(u.photo?.image_60x60 || '')).map(u => [u.name, u.photo.image_60x60])),
       files: files.map(f => ({id: f.gid, name: f.name, size: f.size, at: f.created_at, asana: f.host === 'asana', url: f.host === 'asana' ? null : f.view_url}))};
   },
   // Tarefas do Asana por nome (as suas e as que você enxerga), para escolher onde anexar.
@@ -467,6 +543,24 @@ async function eachMessage(a, threadId, fn) {
 const thread = (add, remove) => ({account: a, threadId}) =>
   google('gmail_modifyThread', {account: account(a), threadId, ...(add && {addLabelIds: [add]}), ...(remove && {removeLabelIds: [remove]})});
 const chat = (...cmd) => ({id}) => beeper('chats', ...cmd, '--chat', id);
+// Conversas de dentro de uma mesclada (a mesma pessoa em várias redes); vazio quando não é mesclada.
+const infoChat = id => cached('beeperinfo', 'show|' + id, () => beeper('chats', 'show', '--chat', id));
+const subConversas = async info => info?.merge?.chatIDs?.length > 1
+  ? (await Promise.all(info.merge.chatIDs.map(s => infoChat(s).catch(() => null)))).filter(Boolean) : [];
+// Enviar para uma mesclada vai pela conversa de dentro mais recente, como no Beeper; a página manda a escolhida quando você troca.
+async function destino(id, via) {
+  const subs = await subConversas(await infoChat(id).catch(() => null));
+  if (via && subs.some(s => s.id === via)) return via;
+  return subs.sort((a, b) => String(b.lastActivity || '').localeCompare(String(a.lastActivity || '')))[0]?.id || id;
+}
+// Conversa mesclada (a mesma pessoa em várias redes): o Beeper aceita arquivar só a mesclada, mas desfaz logo depois.
+// Só pega arquivando cada conversa de dentro também (conferido em 09/12).
+const chatArq = cmd => async ({id}) => {
+  const out = await beeper('chats', cmd, '--chat', id);
+  const subs = (out && 'merge' in out ? out.merge : (await beeper('chats', 'show', '--chat', id)).merge)?.chatIDs || [];
+  for (const s of subs) if (s !== id) await beeper('chats', cmd, '--chat', s);
+  return out;
+};
 
 const actions = {
   async 'habito/status'({id, status, date}) {
@@ -572,10 +666,10 @@ const actions = {
   'gmail/send': ({account: a, to, cc, subject, body}) => google('gmail_sendMessage', {account: account(a), to: [].concat(to), ...(cc && {cc: [].concat(cc)}), subject, body}),
 
   // Menção: o texto leva [Nome](https://matrix.to/#/<id>) (o Beeper vira menção de verdade) e o id vai em --mention
-  'beeper/send': ({id, text, replyTo, mentions = []}) => {
+  'beeper/send': async ({id, via, text, replyTo, mentions = []}) => {
     if (replyTo && !/^[\w.:!@$-]+$/.test(String(replyTo))) throw new Error('resposta inválida');
     if (!Array.isArray(mentions) || mentions.length > 50 || mentions.some(m => !/^@[\w.=\/+-]+:[\w.-]+$/.test(String(m)))) throw new Error('menção inválida');
-    return beeper('send', 'text', '--to', id, '--message=' + text, ...(replyTo ? ['--reply-to', String(replyTo)] : []), ...mentions.flatMap(m => ['--mention=' + m]));
+    return beeper('send', 'text', '--to', await destino(id, via), '--message=' + text, ...(replyTo ? ['--reply-to', String(replyTo)] : []), ...mentions.flatMap(m => ['--mention=' + m]));
   },
   // Reagir ou tirar a reação: só emoji, numa mensagem da própria conversa.
   'beeper/react': ({id, msg, key, off}) => {
@@ -584,12 +678,34 @@ const actions = {
   },
   'beeper/read': chat('mark-read'),
   'beeper/unread': chat('mark-unread'),
-  'beeper/archive': chat('archive'),
-  'beeper/unarchive': chat('unarchive'),
+  'beeper/archive': chatArq('archive'),
+  'beeper/unarchive': chatArq('unarchive'),
   'beeper/pin': chat('pin'),
   'beeper/unpin': chat('unpin'),
   'beeper/mute': chat('mute'),
   'beeper/unmute': chat('unmute'),
+  'beeper/remind': ({id, when, dismiss}) => {
+    const t = new Date(when);
+    if (isNaN(t) || t < Date.now() - 60e3 || t > Date.now() + 400 * 864e5) throw new Error('hora inválida');
+    return beeper('chats', 'remind', '--chat', id, '--when', t.toISOString(), ...(dismiss ? ['--dismiss-on-message'] : []));
+  },
+  'beeper/unremind': chat('unremind'),
+  // Encaminhar: o Beeper não tem "encaminhar" nativo, então o conteúdo é reenviado na ordem, para a conversa escolhida.
+  // Texto vai como texto; foto, vídeo e arquivo são baixados do Beeper aqui no servidor e reenviados (legenda junto); voz vai como voz.
+  'beeper/forward': async ({id, items}) => {
+    if (!id || !Array.isArray(items) || !items.length || items.length > 60) throw new Error('nada para encaminhar (máx. 60 itens)');
+    id = await destino(id);
+    for (const x of items) if ((x.u && !midiaOk(x.u)) || (!x.u && !String(x.text || '').trim()) || String(x.text || '').length > 8000) throw new Error('mensagem inválida');
+    let n = 0;
+    for (const x of items) {
+      try {
+        if (x.u) await enviarArquivo({id, name: x.name, mime: x.mime, caption: x.voice ? '' : x.text, cmd: x.voice ? 'voice' : 'file'}, await midia(x.u));
+        else await beeper('send', 'text', '--to', id, '--message=' + String(x.text).trim());
+        n++;
+      } catch (e) { throw new Error(`encaminhou ${n} de ${items.length}; parou em: ${e.message}`); }
+    }
+    return {sent: n};
+  },
 
   'state/set': setState,
 
@@ -708,10 +824,15 @@ async function asanaFile(id) {
 
 // Foto de conversa do Beeper (mxc://), baixada pelo beeper-agent e guardada em memória.
 const avCache = new Map();
+// Fotos de contato do Beeper em disco (pasta só do serviço), para não baixar de novo depois de reiniciar.
+const AVDIR = (process.env.POS_AVDIR || new URL('./cache-fotos', import.meta.url).pathname) + '/';
+try { mkdirSync(AVDIR, {recursive: true, mode: 0o700}); const l = readdirSync(AVDIR); if (l.length > 3000) for (const n of l.slice(0, l.length - 2500)) rmSync(AVDIR + n, {force: true}); } catch {}
 async function avatarBeeper(u) {
   if (!/^mxc:\/\/[\w.-]+\/[\w-]+$/.test(u || '')) throw new Error('url');
   if (avCache.has(u)) return avCache.get(u);
-  const {stdout} = await run('beeper-agent', ['media', 'download', u, '-o', '-', '-q'], {cwd: '/tmp', timeout: 30000, maxBuffer: 8e6, encoding: 'buffer'});
+  const arq = AVDIR + createHash('sha1').update(u).digest('hex');
+  let stdout; try { stdout = readFileSync(arq); } catch {}
+  if (!stdout) { stdout = await midiaBeeper(u, 8e6); try { writeFileSync(arq, stdout, {mode: 0o600}); } catch {} }
   const type = stdout[0] === 0xff && stdout[1] === 0xd8 ? 'image/jpeg' : stdout.subarray(1, 4).toString() === 'PNG' ? 'image/png'
     : stdout.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : stdout.subarray(0, 3).toString() === 'GIF' ? 'image/gif' : null;
   if (!type) throw new Error('não é imagem');
@@ -722,23 +843,25 @@ async function avatarBeeper(u) {
 
 // Anexo enviado pelo painel: o corpo do POST vai para um arquivo temporário que o usuário beeper consegue ler
 // (pasta sem listagem, nome aleatório) e é apagado depois que o Beeper termina o envio (--wait).
-async function enviarArquivo({id, name, mime, caption, replyTo}, req) {
+async function enviarArquivo({id, via, name, mime, caption, replyTo, cmd = 'file'}, req) {
   if (!id) throw new Error('conversa');
   if (replyTo && !/^[\w.:!@$-]+$/.test(replyTo)) throw new Error('resposta inválida');
+  id = await destino(id, via);
   // O Beeper mostra o nome do arquivo em disco: o nome real fica dentro de uma subpasta de nome aleatório
   // (sem acentos: o Beeper estraga nomes com UTF-8 no envio)
   const nome = String(name || 'arquivo').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\x20-\x7e]|[\/\\]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'arquivo';
   const dir = mkdtempSync('/tmp/pos-up-'), sub = dir + '/' + randomUUID(), f = sub + '/' + nome;
   chmodSync(dir, 0o711); mkdirSync(sub, {mode: 0o711}); chmodSync(sub, 0o711);
   try {
-    await new Promise((ok, fail) => {
+    if (Buffer.isBuffer(req)) writeFileSync(f, req, {mode: 0o644}); // encaminhar: o arquivo já está na memória
+    else await new Promise((ok, fail) => {
       let n = 0; const w = createWriteStream(f, {mode: 0o644});
       req.on('data', c => { if ((n += c.length) > 200e6) { req.destroy(); fail(new Error('arquivo maior que 200 MB')); } });
       req.on('error', fail); w.on('error', fail); w.on('finish', ok); req.pipe(w);
     });
     chmodSync(f, 0o644);
-    const {stdout} = await run('beeper-agent', ['send', 'file', '--to', id, '--file', f, '--filename=' + nome,
-      ...(/^[\w.+-]+\/[\w.+-]+$/.test(mime || '') ? ['--mime', mime] : []), ...(caption ? ['--caption=' + String(caption).slice(0, 4000)] : []),
+    const {stdout} = await run('beeper-agent', ['send', cmd, '--to', id, '--file', f, '--filename=' + nome,
+      ...(/^[\w.+-]+\/[\w.+-]+$/.test(mime || '') ? ['--mime', mime] : []), ...(caption && cmd === 'file' ? ['--caption=' + String(caption).slice(0, 4000)] : []),
       ...(replyTo ? ['--reply-to', replyTo] : []), '--wait', '--wait-timeout', '240000', '--json', '-q'], {cwd: '/tmp', timeout: 300000, maxBuffer: 5e6});
     const d = JSON.parse(stdout);
     if (d.success === false) throw new Error(d.error?.message || 'Beeper falhou');
@@ -758,7 +881,7 @@ async function midia(u) {
   if (mdBusy >= 3) await new Promise(ok => mdFila.push(ok));
   mdBusy++;
   try {
-    const {stdout} = await run('beeper-agent', ['media', 'download', u, '-o', '-', '-q'], {cwd: '/tmp', timeout: 120000, maxBuffer: 100e6, encoding: 'buffer'});
+    const stdout = await midiaBeeper(u, 100e6);
     if (stdout.length < 15e6) { mdCache.set(u, stdout); let t = 0; for (const [k, v] of [...mdCache].reverse()) if ((t += v.length) > 150e6) mdCache.delete(k); }
     return stdout;
   } finally { mdBusy--; mdFila.shift()?.(); }
@@ -807,10 +930,14 @@ async function imagem(u, pdf = false) {
     const tk = i === 0 && url.protocol === 'https:' && /(^|\.)todoist\.com$/i.test(host) ? {Authorization: 'Bearer ' + TODOIST_TOKEN} : {};
     const r = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {'User-Agent': 'Mozilla/5.0', Accept: pdf ? 'image/*,application/pdf' : 'image/*', ...tk}});
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), url); continue; }
-    const type = r.headers.get('content-type') || '';
-    if (!r.ok || !(/^image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)/i.test(type) || pdf && /^application\/pdf/i.test(type))) throw new Error('não é imagem');
+    let type = r.headers.get('content-type') || '';
+    // Arquivo genérico (ex.: fotos de perfil do Asana): vale se os primeiros bytes forem de imagem.
+    const generico = /^(binary|application)\/octet-stream/i.test(type);
+    if (!r.ok || !(generico || /^image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)/i.test(type) || pdf && /^application\/pdf/i.test(type))) throw new Error('não é imagem');
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length > 15e6) throw new Error('grande demais');
+    if (generico) type = buf[0] === 0x89 && buf[1] === 0x50 ? 'image/png' : buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : buf.subarray(0, 3).toString() === 'GIF' ? 'image/gif'
+      : buf.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : (() => { throw new Error('não é imagem'); })();
     const out = {type, buf};
     imgCache.set(ck, out);
     let total = 0; for (const [k, v] of [...imgCache].reverse()) { total += v.buf.length; if (total > 60e6) imgCache.delete(k); }

@@ -118,9 +118,9 @@ Lo que mueve a Personal OS es un patrón: **cualquier fuente se vuelve una colum
 ![Correo abierto en el cajón lateral, con Responder, Reenviar y Enviar a un agente](docs/img/10-email.webp)
 
 - **Calendario** por día, semana y mes, con arrastrar y redimensionar eventos, y aceptar o rechazar invitaciones.
-- **Tareas** de Asana y Todoist agrupadas por fecha o por proyecto. Asana abre con subtareas, campos, comentarios y adjuntos.
+- **Tareas** de Asana y Todoist agrupadas por fecha o por proyecto. Asana abre con subtareas, campos, comentarios con sus imágenes adjuntas y fotos de las personas. Todoist abre en una tarjeta del mismo estilo, con la prioridad en colores de urgencia (rojo, amarillo, verde).
 - **Correo** en su versión original (colores, botones, imágenes a través del propio servidor) o solo texto. Se puede responder, reenviar, archivar y enviar a la papelera.
-- **Mensajes** de Beeper con fotos, audios transcritos, respuestas y menciones, sin marcar la conversación como leída al abrirla.
+- **Mensajes** de Beeper con fotos, audios transcritos, respuestas y menciones, sin marcar la conversación como leída al abrirla. Se pueden reenviar uno o varios mensajes a la vez a hasta 5 conversaciones, poner el recordatorio nativo de Beeper y, en conversaciones fusionadas (la misma persona en WhatsApp e Instagram, por ejemplo), ver de qué red vino cada mensaje y elegir por cuál enviar.
 - **Deshacer** en casi todas las acciones, **Ctrl+K** para buscar en todo, **Meu dia** ("Mi día": foco, hábitos y notas), pomodoro y una pantalla de automatizaciones de solo lectura.
 - **Mini base de datos local** (`pos.db`, SQLite nativo de Node): búsqueda instantánea que también encuentra completados y elementos antiguos, sin acentos; bloque **Relacionados** que vincula correos, tareas, eventos, conversaciones y pedidos a agentes; **O que fiz hoje** (Lo que hice hoy), con Deshacer que sobrevive a recargar la página. Guarda solo títulos y fragmentos cortos y borra todo lo que tenga más de 90 días.
 - Las columnas se pliegan como lomos de libro, se reordenan y se maximizan.
