@@ -13,8 +13,8 @@ const HOST = process.env.POS_HOST || '127.0.0.1';
 const PORT = Number(process.env.POS_PORT || 8091);
 const HOSTS = new Set([`${HOST}:${PORT}`, ...(process.env.POS_HOSTS || '').split(',').filter(Boolean)]);
 const TZ = process.env.POS_TZ || 'America/Sao_Paulo', OFFSET = process.env.POS_OFFSET || '-03:00';
-// Contas Google: chave → rótulo e e-mail. Ex.: POS_ACCOUNTS='{"trabalho":{"label":"Trabalho","email":"voce@empresa.com"},"pessoal":{"label":"Pessoal","email":"voce@gmail.com"}}'
-const ACCOUNTS = JSON.parse(process.env.POS_ACCOUNTS || '{"trabalho":{"label":"Trabalho","email":""},"pessoal":{"label":"Pessoal","email":""}}');
+// Contas Google: chave → rótulo e e-mail. Ex.: POS_ACCOUNTS='{"colegio":{"label":"Trabalho","email":"voce@empresa.com"},"andre":{"label":"Pessoal","email":"voce@gmail.com"}}'
+const ACCOUNTS = JSON.parse(process.env.POS_ACCOUNTS || '{"colegio":{"label":"Trabalho","email":""},"andre":{"label":"Pessoal","email":""}}');
 
 const GOOGLE_TOKEN = JSON.parse(readFileSync(process.env.GOOGLE_KEYS_FILE, 'utf8'))[process.env.GOOGLE_PROFILE || 'total'].token;
 const TODOIST_TOKEN = readFileSync(process.env.TODOIST_TOKEN_FILE, 'utf8').trim();

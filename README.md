@@ -2,7 +2,7 @@
 
 Painel web único para o dia: **Agenda e Gmail** (várias contas Google), **tarefas do Asana e do Todoist**, **mensagens do Beeper** (WhatsApp, Telegram e outras) e **hábitos do Habitify**, com ação em cada item e pedidos a agentes do [OpenBot](https://github.com/nightly-labs/openbot).
 
-Sem framework, sem build pesado e sem nada de fora na página: um servidor Node (`server.mjs`, só módulos nativos) e uma página única gerada por `build.sh`.
+Sem framework, sem build pesado e sem nada de fora na página: um servidor Node (`server.mjs`, só módulos nativos) e uma página única (`index.html`, HTML, CSS e JS juntos).
 
 ## O que faz
 
@@ -32,7 +32,6 @@ Requisitos: Node 22 ou mais novo (usa `node:sqlite`), e as integrações que voc
 
 ```sh
 npm install          # só o gerador de QR do login público
-sh build.sh          # gera index.html a partir de src/
 cp exemplo.env .env  # preencha
 set -a; . ./.env; set +a; node server.mjs
 ```
@@ -45,9 +44,7 @@ O painel abre em `http://127.0.0.1:8091/`. Deixe-o só na rede privada (por exem
 |---|---|
 | `server.mjs` | API (`/api/...`), integrações, cache e entrega da página |
 | `auth.mjs` | login do endereço público (senha + TOTP) e chave do cartão |
-| `src/js/` | página, em módulos numerados (base, quadro, agenda, e-mail, mensagens, gavetas, menus, agentes, preferências, barra de comando) |
-| `src/css/` e `src/body.html` | estilo e esqueleto da página |
-| `build.sh` | (`sh build.sh`) junta `src/` num `index.html` único, na ordem dos números |
+| `index.html` | a página inteira: estilo, esqueleto e scripts num arquivo só |
 | `pwa/` | manifesto do app; coloque ali os ícones PNG (192, 512, 512 com máscara e apple-touch-icon) |
 | `cartao.mjs` | cartão do chat do OpenBot (`node cartao.mjs`, `novo`, `desligar`) |
 | `avatares.mjs` | desenha as figuras dos agentes com o código do próprio OpenBot |
