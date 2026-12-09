@@ -1,5 +1,7 @@
 # Adapte o Personal OS para você
 
+**Português** · [English](ADAPT.en.md) · [Español](ADAPTAR.es.md)
+
 O painel foi feito para uma pessoa, com Google, Asana, Todoist, Beeper e OpenBot. Nada disso é obrigatório. Este guia mostra como trocar cada peça pelas ferramentas que você usa: outro e-mail, outro gerenciador de tarefas, um servidor MCP qualquer ou outro sistema de agentes.
 
 **Resumo:** a página só conhece um formato de dados por coluna. Quem fala com o mundo lá fora é o servidor. Para trocar uma ferramenta, você escreve uma função que busca os dados e entrega esse mesmo formato. A página não muda.

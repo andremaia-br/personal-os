@@ -1,5 +1,7 @@
 # Personal OS
 
+**Português** · [English](README.en.md) · [Español](README.es.md)
+
 **O dia inteiro numa tela só, com agentes de IA a um clique de cada item.**
 
 Agenda e Gmail (várias contas Google), tarefas do Asana e do Todoist, mensagens do Beeper (WhatsApp, Telegram, Instagram…) e hábitos do Habitify, lado a lado. Cada item tem ação própria, e qualquer coisa pode virar um pedido para um agente do [OpenBot](https://github.com/nightly-labs/openbot), sem sair do painel.
@@ -44,7 +46,7 @@ O que o painel faz sozinho sempre mostra o plano antes. Você desmarca o que nã
 | Coluna | O painel faz sozinho | Exemplo que vai ao agente |
 |---|---|---|
 | Agenda | eventos de hoje para amanhã (só os seus; convites ficam) | "reorganiza minha tarde para caber 1 h de foco" |
-| Todoist e Asana | vencidas para hoje, hoje para amanhã (recorrentes ficam de fora) | "liste o que está atrasado por projeto" |
+| Todoist e Asana | vencidas para hoje, hoje para amanhã (recorrentes ficam de fora; a hora é mantida) | "liste o que está atrasado por projeto" |
 | E-mail | marcar todos como lidos, arquivar e-mails de um remetente | "filtra os e-mails inúteis e arquiva" |
 | Mensagens | marcar todas como lidas | "resume as conversas sem resposta" |
 
@@ -152,7 +154,7 @@ Para o cartão do chat, rode `node cartao.mjs` e mostre o HTML que ele imprime n
 | `index.html` | a página inteira: estilo, esqueleto e scripts num arquivo só |
 | `demo.mjs` e `demo/` | demonstração com dados inventados e as figuras dos agentes |
 | `conectores/mcp.mjs` | cliente MCP por HTTP, para ligar outras ferramentas |
-| `docs/ADAPTAR.md` | guia para adaptar o painel às suas ferramentas |
+| `docs/ADAPTAR.md` | guia para adaptar o painel às suas ferramentas (também em [inglês](docs/ADAPT.en.md) e [espanhol](docs/ADAPTAR.es.md)) |
 | `auth.mjs` | login do endereço público (senha + TOTP) e chave do cartão |
 | `cartao.mjs` | cartão do chat do OpenBot (`node cartao.mjs`, `novo`, `desligar`) |
 | `avatares.mjs` | desenha as figuras dos agentes com o código do próprio OpenBot |

@@ -469,6 +469,9 @@ dialog::backdrop{background:rgba(10,16,32,.32);backdrop-filter:blur(8px);-webkit
 .panel{container-type:inline-size}
 .chips{flex-wrap:wrap}
 .item .acts.keep{position:static;opacity:1;pointer-events:auto;background:none;box-shadow:none}
+/* Convite: Aceitar/Recusar ao lado do título; em coluna estreita, embaixo, para o título não quebrar no meio da palavra */
+.ev .evc{flex:1;min-width:0;display:flex;gap:.5rem;align-items:flex-start}
+@container (max-width:440px){.ev .evc{flex-direction:column;align-items:stretch;gap:.35rem}.ev .evc .acts.keep{align-self:flex-start}}
 /* Automações (só leitura) */
 #drawer.wide{width:min(62rem,100vw)}
 .au-stats{flex-wrap:wrap;margin-bottom:.6rem}
@@ -1040,6 +1043,7 @@ async function load(fresh){
     }
     changed.add('agenda');
     S.projects=r.projects||S.projects;S.state=r.state||{};S.weekStart=r.weekStart||S.weekStart;S.at=Date.now();S.netErr=null;S.extra={};
+    if(!AG.poll&&agPending().length)agLoop(); // pedidos a agentes ainda sem resposta (de antes de recarregar ou de outro aparelho)
     if(r.today&&r.today!==T){newDay(r.today);dayChanged=true}
     if(first){first=false;const sp=S.state.prefs;if(sp&&sp.t>P.t){P=merge(DEF,sp);applyPrefs()}}
     renderAll(fresh||wasFirst||dayChanged||stChanged?null:changed);
@@ -1443,8 +1447,8 @@ function evRow(e){
   const multi=e.allDay&&evDays(e).length>1;
   const m=[e.location&&h('span',{cls:'tag',title:e.location},ico('loc'),trunc(e.location,28)),e.attendees>1&&h('span',{cls:'tag'},ico('people'),e.attendees),h('span',{cls:'tag '+e.account},ACC[e.account]||e.account),ask&&h('span',{style:'color:var(--warn);font-weight:650'},'Convite pendente'),e.response==='tentative'&&h('span',{},'Talvez'),multi&&h('span',{},'até '+fD(addDays(e.end.slice(0,10),-1),{day:'2-digit',month:'2-digit'}))];
   const main=clickable(h('div',{cls:'main'},h('div',{cls:'t'},active?h('span',{cls:'nowtag'},'AGORA'):'',active?' ':'',e.title),h('div',{cls:'m'},m)),()=>openEvent(e));
-  el.append(h('div',{cls:'time'},e.allDay?'Dia todo':[hm(e.start),h('small',{},hm(e.end))]),h('div',{cls:'bar'}),main,
-    ask?h('div',{cls:'acts keep'},tb('Aceitar',()=>respond(e,'accepted')),tb('Recusar',()=>respond(e,'declined'))):'');
+  el.append(h('div',{cls:'time'},e.allDay?'Dia todo':[hm(e.start),h('small',{},hm(e.end))]),h('div',{cls:'bar'}),
+    ask?h('div',{cls:'evc'},main,h('div',{cls:'acts keep'},tb('Aceitar',()=>respond(e,'accepted')),tb('Recusar',()=>respond(e,'declined')))):main);
   el._ag={src:'agenda',label:'o evento da agenda',text:`"${e.title||'(sem título)'}" em ${e.allDay?e.start:e.start} (conta ${e.account}, eventId ${e.id})`};
   el._k={y:()=>e.response!==undefined&&respond(e,'accepted'),n:()=>e.response!==undefined&&respond(e,'declined')};
   return el;
@@ -2236,13 +2240,14 @@ const agPending=()=>agHist().filter(m=>m.id&&(m.st==='queued'||m.st==='running'|
 const agText=s=>String(s||'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#{1,6}\s+/gm,'').replace(/^```\w*\n?|```$/gm,'');
 async function agPollOnce(){
   const pend=agPending();if(!pend.length)return false;
-  let changed=false;
-  for(const m of pend){try{const r=await api(`detail/agente?agent=${m.a}&id=${m.id}`);if(r.status!==m.st||r.answer){Object.assign(m,{st:r.status,ans:r.answer?String(r.answer).slice(0,12000):m.ans,err:r.error});changed=true;
-    if(r.status==='completed'&&!(AG.draw&&D.key==='agentes'))toast(m.n+' respondeu')}}catch(e){if(/not found|404/.test(e.message)){m.st='erro';m.err='O OpenBot não achou este pedido.';changed=true}}}
-  if(changed){agSave(agHist());AG.draw?.()}
+  // As mudanças valem por id na lista atual: a atualização de cada minuto troca S.state enquanto a consulta espera.
+  const upd=new Map();
+  for(const m of pend){try{const r=await api(`detail/agente?agent=${m.a}&id=${m.id}`);if(r.status!==m.st||r.answer){upd.set(m.id,{st:r.status,ans:r.answer?String(r.answer).slice(0,12000):m.ans,err:r.error});
+    if(r.status==='completed'&&!(AG.draw&&D.key==='agentes'))toast(m.n+' respondeu')}}catch(e){if(/not found|404/.test(e.message))upd.set(m.id,{st:'erro',err:'O OpenBot não achou este pedido.'})}}
+  if(upd.size){const l=agHist();for(const m of l)if(upd.has(m.id))Object.assign(m,upd.get(m.id));agSave(l);AG.draw?.()}
   return agPending().length>0;
 }
-function agLoop(){clearTimeout(AG.poll);AG.poll=setTimeout(async()=>{const more=await agPollOnce().catch(()=>true);if(more)agLoop()},AG.draw&&D.key==='agentes'?3000:15000)}
+function agLoop(){clearTimeout(AG.poll);AG.poll=setTimeout(async()=>{AG.poll=0;const more=await agPollOnce().catch(()=>true);if(more)agLoop()},AG.draw&&D.key==='agentes'?3000:15000)}
 // Identidade dos agentes: a mesma cor (avatarHue) que o OpenBot usa
 const agHue=a=>a?.hue??hue(a?.name||'');
 function agAv(a,big){const ini=String(a?.name||'?').split(/\s+/).filter(w=>/^[\p{L}\p{N}]/u.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
@@ -2613,7 +2618,7 @@ function init(){
   $$('[data-ico]').forEach(i=>i.replaceWith(ico(i.dataset.ico)));
   buildBoard();layout();header();renderStatus();renderNav();
   for(const s of SRC)render(s);stats();
-  $('#btnSearch').onclick=()=>openPalette();$('#btnRefresh').onclick=()=>load(true);$('#btnDay').onclick=openDay;$('#btnAuto').onclick=()=>openAuto();$('#btnAgents').onclick=()=>openAgents();$('#board').addEventListener('contextmenu',agContext);$('#dcontent').addEventListener('contextmenu',agContext);agLoad().catch(()=>{});if(agPending().length)agLoop();
+  $('#btnSearch').onclick=()=>openPalette();$('#btnRefresh').onclick=()=>load(true);$('#btnDay').onclick=openDay;$('#btnAuto').onclick=()=>openAuto();$('#btnAgents').onclick=()=>openAgents();$('#board').addEventListener('contextmenu',agContext);$('#dcontent').addEventListener('contextmenu',agContext);agLoad().catch(()=>{});
   $('#btnSettings').onclick=e=>settingsMenu(e.currentTarget);$('#pomo').onclick=e=>pomoMenu(e.currentTarget);
   $('#dclose').onclick=closeDrawer;$('#scrim').onclick=closeDrawer;
   $$('#qt button').forEach(b=>b.onclick=()=>{P.qt=b.dataset.v;savePrefs();layout();$('#quick').focus()});

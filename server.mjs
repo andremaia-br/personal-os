@@ -314,6 +314,9 @@ function setState({key, value}) {
 }
 
 const tomorrow = () => day(new Date(), 1);
+// Adiar mantém a hora: troca só o dia. Hora local sem fuso (Todoist) troca a data; hora com fuso anda os dias inteiros.
+const moveDay = (at, date) => !/[zZ]|[+-]\d\d:?\d\d$/.test(at) ? date + at.slice(10)
+  : new Date(Date.parse(at) + Math.round((Date.parse(date) - Date.parse(day(new Date(at)))) / 864e5) * 864e5).toISOString();
 const ev = ({title, start, end, allDay, location, description}) => {
   const out = pick({summary: title, location, description}, ['summary', 'location', 'description']);
   if (start) out.start = allDay ? start.slice(0, 10) : start;
@@ -360,7 +363,10 @@ const actions = {
   },
   'asana/complete': ({id}) => asanaPut(id, {completed: true}),
   'asana/reopen': ({id}) => asanaPut(id, {completed: false}),
-  'asana/postpone': ({id, date = tomorrow()}) => asanaPut(id, {due_at: null, due_on: date}),
+  'asana/postpone': async ({id, date = tomorrow()}) => {
+    const {due_at} = await asana(`/tasks/${id}?opt_fields=due_at`);
+    return asanaPut(id, due_at ? {due_at: moveDay(due_at, date)} : {due_at: null, due_on: date});
+  },
   'asana/update': ({id, title, due, notes}) => asanaPut(id, {...(title && {name: title}), ...(due !== undefined && {due_at: null, due_on: due || null}), ...(notes !== undefined && {notes})}),
   'asana/create': async ({title, due, notes}) => asana('/tasks', {method: 'POST', body: JSON.stringify({data: {
     name: title, assignee: 'me', workspace: await workspace(), ...(due && {due_on: due}), ...(notes && {notes})}})}),
@@ -369,7 +375,10 @@ const actions = {
 
   'todoist/complete': ({id}) => todoist(`/tasks/${id}/close`, {method: 'POST'}),
   'todoist/reopen': ({id}) => todoist(`/tasks/${id}/reopen`, {method: 'POST'}),
-  'todoist/postpone': ({id, date = tomorrow()}) => todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify({due_date: date})}),
+  'todoist/postpone': async ({id, date = tomorrow()}) => {
+    const due = (await todoist(`/tasks/${id}`)).due, at = !due?.is_recurring && due?.date?.length > 10 ? due.date : null;
+    return todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify(at ? {due_datetime: moveDay(at, date)} : {due_date: date})});
+  },
   'todoist/update': ({id, title, description, priority, due, dueString, labels}) => todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify({
     ...(title && {content: title}), ...(description !== undefined && {description}), ...(priority && {priority: clamp(priority, 1, 4, 1)}),
     ...(due && {due_date: due}), ...(dueString && {due_string: dueString}), ...(due === null && {due_string: 'no date'}), ...(labels && {labels})})}),
