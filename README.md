@@ -122,6 +122,7 @@ O que move o Personal OS é um padrão: **qualquer fonte vira uma coluna, e qual
 - **E-mail** com a versão original (cores, botões, imagens pelo próprio servidor) ou só texto. Dá para responder, encaminhar, arquivar e mandar para a lixeira.
 - **Mensagens** do Beeper com fotos, áudios transcritos, respostas e menções, sem marcar a conversa como lida ao abrir.
 - **Desfazer** em quase toda ação, **Ctrl+K** para buscar em tudo, **Meu dia** (foco, hábitos e notas), pomodoro e uma tela de automações, só de leitura.
+- **Mini banco local** (`pos.db`, SQLite nativo do Node): busca instantânea que acha também concluídos e itens antigos, sem acento; bloco **Relacionados** que liga e-mail, tarefa, evento, conversa e pedido a agente; **O que fiz hoje**, com Desfazer que sobrevive a recarregar a página. Guarda só títulos e trechos curtos e apaga tudo com mais de 90 dias.
 - Colunas recolhem em lombada, reordenam e maximizam.
 
 ---
@@ -158,7 +159,7 @@ Não usa Gmail, Asana ou Beeper? Cada coluna é uma função no servidor que ent
 
 ## Como rodar com as suas contas
 
-Requisitos: Node 22 ou mais novo (usa `node:sqlite`), mais as integrações que você quiser usar. O que ficar sem configurar mostra o erro só na própria coluna.
+Requisitos: Node 22.13 ou mais novo (usa `node:sqlite`), mais as integrações que você quiser usar. O que ficar sem configurar mostra o erro só na própria coluna.
 
 | Integração | O que precisa |
 |---|---|
@@ -185,6 +186,7 @@ Para o cartão do chat, rode `node cartao.mjs` e mostre o HTML que ele imprime n
 | Arquivo | Papel |
 |---|---|
 | `server.mjs` | API (`/api/...`), integrações, cache e entrega da página |
+| `banco.mjs` | mini banco (`node:sqlite`): busca, vínculos, diário com Desfazer e preferências |
 | `index.html` | a página inteira: estilo, esqueleto e scripts num arquivo só |
 | `demo.mjs` e `demo/` | demonstração com dados inventados e as figuras dos agentes |
 | `conectores/mcp.mjs` | cliente MCP por HTTP, para ligar outras ferramentas |

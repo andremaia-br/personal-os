@@ -122,6 +122,7 @@ What drives Personal OS is a pattern: **any source becomes a column, and any ite
 - **Email** in its original version (colors, buttons, images through the panel's own server) or plain text. You can reply, forward, archive and move to trash.
 - **Messages** from Beeper with photos, transcribed audio, replies and mentions, without marking the conversation as read when you open it.
 - **Undo** on almost every action, **Ctrl+K** to search everything, **Meu dia** ("My day": focus, habits and notes), a pomodoro timer and a read-only automations screen.
+- **Small local database** (`pos.db`, Node's built-in SQLite): instant search that also finds completed and older items, accent-insensitive; a **Relacionados** (Related) block that links emails, tasks, events, chats and agent requests; **O que fiz hoje** (What I did today), with Undo that survives a page reload. It keeps only titles and short snippets and deletes anything older than 90 days.
 - Columns collapse into book spines, reorder and maximize.
 
 ---
@@ -158,7 +159,7 @@ Not using Gmail, Asana or Beeper? Each column is one function on the server that
 
 ## Running it with your accounts
 
-Requirements: Node 22 or newer (it uses `node:sqlite`), plus the integrations you want. Anything left unconfigured shows its error only in its own column.
+Requirements: Node 22.13 or newer (it uses `node:sqlite`), plus the integrations you want. Anything left unconfigured shows its error only in its own column.
 
 | Integration | What it needs |
 |---|---|
@@ -185,6 +186,7 @@ For the chat card, run `node cartao.mjs` and show the HTML it prints in an OpenB
 | File | Role |
 |---|---|
 | `server.mjs` | API (`/api/...`), integrations, cache and page delivery |
+| `banco.mjs` | small database (`node:sqlite`): search, links, undoable activity log and preferences |
 | `index.html` | the whole page: styles, markup and scripts in one file |
 | `demo.mjs` and `demo/` | demo with made-up data and the agents' figures |
 | `conectores/mcp.mjs` | MCP client over HTTP, to plug in other tools |

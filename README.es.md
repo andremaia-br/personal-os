@@ -122,6 +122,7 @@ Lo que mueve a Personal OS es un patrón: **cualquier fuente se vuelve una colum
 - **Correo** en su versión original (colores, botones, imágenes a través del propio servidor) o solo texto. Se puede responder, reenviar, archivar y enviar a la papelera.
 - **Mensajes** de Beeper con fotos, audios transcritos, respuestas y menciones, sin marcar la conversación como leída al abrirla.
 - **Deshacer** en casi todas las acciones, **Ctrl+K** para buscar en todo, **Meu dia** ("Mi día": foco, hábitos y notas), pomodoro y una pantalla de automatizaciones de solo lectura.
+- **Mini base de datos local** (`pos.db`, SQLite nativo de Node): búsqueda instantánea que también encuentra completados y elementos antiguos, sin acentos; bloque **Relacionados** que vincula correos, tareas, eventos, conversaciones y pedidos a agentes; **O que fiz hoje** (Lo que hice hoy), con Deshacer que sobrevive a recargar la página. Guarda solo títulos y fragmentos cortos y borra todo lo que tenga más de 90 días.
 - Las columnas se pliegan como lomos de libro, se reordenan y se maximizan.
 
 ---
@@ -158,7 +159,7 @@ La demostración sirve el mismo `index.html` con datos inventados que siguen la 
 
 ## Cómo ejecutarlo con tus cuentas
 
-Requisitos: Node 22 o más reciente (usa `node:sqlite`), más las integraciones que quieras usar. Lo que quede sin configurar muestra el error solo en su propia columna.
+Requisitos: Node 22.13 o más reciente (usa `node:sqlite`), más las integraciones que quieras usar. Lo que quede sin configurar muestra el error solo en su propia columna.
 
 | Integración | Qué necesita |
 |---|---|
@@ -185,6 +186,7 @@ Para la tarjeta del chat, ejecuta `node cartao.mjs` y muestra el HTML que imprim
 | Archivo | Función |
 |---|---|
 | `server.mjs` | API (`/api/...`), integraciones, caché y entrega de la página |
+| `banco.mjs` | mini base de datos (`node:sqlite`): búsqueda, vínculos, diario con Deshacer y preferencias |
 | `index.html` | la página entera: estilos, estructura y scripts en un solo archivo |
 | `demo.mjs` y `demo/` | demostración con datos inventados y las figuras de los agentes |
 | `conectores/mcp.mjs` | cliente MCP por HTTP, para conectar otras herramientas |

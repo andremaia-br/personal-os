@@ -7,6 +7,7 @@ import {lookup} from 'node:dns/promises';
 import {isIP} from 'node:net';
 import {randomUUID, createHash} from 'node:crypto';
 import * as auth from './auth.mjs';
+import {abrir as abrirBanco} from './banco.mjs';
 
 const run = promisify(execFile);
 const HOST = process.env.POS_HOST || '127.0.0.1';
@@ -24,6 +25,16 @@ const ASANA_TOKEN = process.env.ASANA_ACCESS_TOKEN;
 const INDEX = process.env.POS_INDEX || new URL('./index.html', import.meta.url);
 const STATE = process.env.POS_STATE || new URL('./state.json', import.meta.url).pathname;
 const READONLY = process.env.POS_READONLY === '1';
+// Mini banco (pos.db, só o serviço lê). Na prévia só de leitura fica em memória.
+const BANCO = abrirBanco(READONLY ? ':memory:' : process.env.POS_DB || new URL('./pos.db', import.meta.url).pathname);
+// Estado que antes ficava em state.json: entra no banco uma vez; o arquivo fica como cópia (.migrado-AAAAMMDD).
+if (BANCO.estadoVazio() && existsSync(STATE)) {
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(STATE, 'utf8')))) BANCO.estadoSet(k, v);
+    if (!READONLY) renameSync(STATE, `${STATE}.migrado-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`);
+  } catch (e) { console.error('estado: ' + e.message); }
+}
+const noBanco = (o, fn) => { try { return fn(); } catch (e) { console.error(`banco ${o}: ${e.message}`); } };
 
 const day = (d = new Date(), plus = 0) => new Intl.DateTimeFormat('en-CA', {timeZone: TZ}).format(new Date(d.getTime() + plus * 864e5));
 const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
@@ -63,6 +74,13 @@ const asanaPut = (id, data) => asana(`/tasks/${id}`, {method: 'PUT', body: JSON.
 const todoist = (path, opts = {}) => jsonFetch('https://api.todoist.com/api/v1' + path, {
   ...opts, headers: {Authorization: 'Bearer ' + TODOIST_TOKEN, 'Content-Type': 'application/json'},
 });
+// Nova data de uma tarefa do Todoist: só o dia muda. A hora fica; a recorrente continua repetindo a partir da nova data.
+async function todoistDue(id, date) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error('data');
+  const due = (await todoist(`/tasks/${id}`)).due;
+  if (due?.is_recurring) return {due_string: `${due.string} ${due.lang === 'pt' ? 'a partir de' : 'starting'} ${date}`, due_lang: due.lang || 'en'};
+  return due?.date?.length > 10 ? {due_datetime: moveDay(due.date, date)} : {due_date: date};
+}
 async function todoistAll(path) {
   const out = [];
   let cursor = null;
@@ -94,7 +112,7 @@ const cache = new Map();
 function cached(source, key, fn, fresh) {
   const k = source + '|' + key, hit = cache.get(k), now = Date.now();
   const load = () => {
-    const p = fn().then(data => { cache.set(k, {data, at: Date.now()}); return data; })
+    const p = fn().then(data => { cache.set(k, {data, at: Date.now()}); if (key.startsWith('{')) guardar(source, k, data); return data; })
       .finally(() => { const c = cache.get(k); if (c?.pending === p) delete c.pending; });
     cache.set(k, {...(cache.get(k) || {}), pending: p});
     return p;
@@ -105,6 +123,12 @@ function cached(source, key, fn, fresh) {
   }
   return hit?.pending || load();
 }
+// Cada lista nova vai para a busca local e vira a "última foto" da coluna (abre na hora depois de reiniciar).
+const FOTO = new Set(['asana', 'todoist', 'agenda', 'gmail', 'beeper', 'habitos', 'agentes', 'canais']);
+const guardar = (source, k, data) => noBanco(source, () => { BANCO.indexar(source, data); if (FOTO.has(source)) BANCO.foto(k, data); });
+for (const f of noBanco('fotos', BANCO.fotos) || []) if (!cache.has(f.k)) cache.set(f.k, {data: f.data, at: f.at});
+noBanco('limpar', BANCO.limpar);
+setInterval(() => noBanco('limpar', BANCO.limpar), 6 * 3600e3).unref();
 const forget = source => { for (const k of cache.keys()) if (k.startsWith(source + '|')) cache.delete(k); };
 const age = source => Math.max(0, ...[...cache].filter(([k]) => k.startsWith(source + '|')).map(([, v]) => v.at ? Math.round((Date.now() - v.at) / 1000) : 0));
 
@@ -156,7 +180,7 @@ function canais() {
 const DEV_ID = process.env.POS_RELAY_ID || '';
 const agenteId = id => /^agent-[0-9a-f-]{36}$/.test(id || '') ? id : (() => { throw new Error('agente inválido'); })();
 
-// Habitify (API v2; chave HABITIFY_API_KEY num arquivo, lida a cada chamada; gerar outra no app revoga a anterior)
+// Habitify (API v2; chave HABITIFY_API_KEY guardada no cofre do DEV, lida a cada chamada; gerar outra no app revoga a anterior)
 const HABITIFY_KEY = process.env.HABITIFY_KEY_FILE || '';
 function habitify(path, opts = {}) {
   let key; try { key = readFileSync(HABITIFY_KEY, 'utf8').trim(); } catch { throw new Error('Habitify sem chave de API'); }
@@ -222,7 +246,8 @@ const read = {
       const r = await google('gmail_listMessages', q ? {account, query: q, maxResults: max} : {account, labelIds: ['INBOX'], maxResults: max});
       return [account, (r.messages || []).map(m => ({id: m.id, threadId: m.threadId, from: m.from, to: m.to, subject: m.subject, snippet: m.snippet,
         date: Number(m.internalDate), unread: !!m.labelIds?.includes('UNREAD'), starred: !!m.labelIds?.includes('STARRED'),
-        important: !!m.labelIds?.includes('IMPORTANT'), inbox: !!m.labelIds?.includes('INBOX')}))];
+        important: !!m.labelIds?.includes('IMPORTANT'), inbox: !!m.labelIds?.includes('INBOX'),
+        auto: (m.labelIds || []).some(l => /^CATEGORY_(PROMOTIONS|SOCIAL|UPDATES|FORUMS)$/.test(l))}))];
     }));
     return {accounts: ACCOUNTS, inbox: Object.fromEntries(lists)};
   },
@@ -235,10 +260,71 @@ const read = {
   },
 };
 
+// Busca no Asana: as suas tarefas abertas (filtro local) + tudo o que você enxerga no espaço de trabalho
+// (colaborador, projetos, concluídas), pelo typeahead do Asana, que funciona em qualquer plano.
+async function buscaAsana(q, has) {
+  const [minhas, todas] = await Promise.all([
+    cached('asana', '{}', () => read.asana({})).then(l => l.filter(t => has(t.title) || has(t.project))),
+    asana(`/workspaces/${await workspace()}/typeahead?resource_type=task&count=30&query=${encodeURIComponent(q)}&opt_fields=name,completed,due_on,due_at,permalink_url,projects.name,assignee.name`).catch(() => [])]);
+  const ja = new Set(minhas.map(t => t.id));
+  const outras = todas.filter(t => t.gid && !ja.has(t.gid)).map(t => ({id: t.gid, title: t.name, due: t.due_on || (t.due_at && day(new Date(t.due_at))),
+    project: t.projects?.map(p => p.name).join(', '), link: t.permalink_url, done: !!t.completed, who: t.assignee?.name || null}));
+  noBanco('asana', () => BANCO.indexar('asana', outras));
+  return [...minhas, ...outras].sort((a, b) => !!a.done - !!b.done);
+}
+
+// Comentário do Asana com menção: o texto puro traz o link do perfil; o html_text diz de quem é. Vira "@Nome".
+const ENT = {amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'"};
+function comMencao(x) {
+  let t = String(x.text || '');
+  for (const [, attrs, inner] of String(x.html_text || '').matchAll(/<a\b([^>]*?)\/?>(?:([^<]*)<\/a>)?/g)) {
+    if (!/data-asana-type="user"/.test(attrs)) continue;
+    const gid = (attrs.match(/data-asana-gid="(\d+)"/) || [])[1], href = (attrs.match(/href="([^"]+)"/) || [])[1]?.replace(/&amp;/g, '&');
+    const nome = (inner || '').replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENT[e]).trim();
+    if (!nome) continue;
+    const at = nome.startsWith('@') ? nome : '@' + nome;
+    if (href && t.includes(href)) t = t.split(href).join(at);
+    else if (gid) t = t.replace(new RegExp(`https://app\\.asana\\.com/\\S*\\b${gid}\\b\\S*`, 'g'), at);
+  }
+  return t;
+}
+
+// Quem está marcado num html do Asana: [{id, name}] (sem repetir).
+const mencoesDe = html => [...new Map([...String(html || '').matchAll(/<a\b([^>]*?)>([^<]*)<\/a>/g)]
+  .filter(([, a]) => /data-asana-type="user"/.test(a) && /data-asana-gid="\d+"/.test(a))
+  .map(([, a, n]) => [a.match(/data-asana-gid="(\d+)"/)[1], n.replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENT[e]).replace(/^@/, '').trim()])
+  .filter(([, n]) => n)).entries()].map(([id, name]) => ({id, name}));
+// Texto com "@Nome" → html do Asana com menção de verdade. Devolve null se nenhuma menção está no texto.
+function comMencoesHtml(text, mentions) {
+  if (!Array.isArray(mentions) || mentions.length > 50 || mentions.some(m => !/^\d+$/.test(String(m?.id || '')) || !String(m?.name || '').trim())) throw new Error('menção inválida');
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  let html = esc(text), n = 0;
+  for (const m of [...mentions].sort((a, b) => b.name.length - a.name.length)) {
+    const tok = esc('@' + m.name.trim());
+    if (!html.includes(tok)) continue;
+    html = html.split(tok).join(`<a data-asana-gid="${m.id}"/>`); n++;
+  }
+  return n ? `<body>${html}</body>` : null;
+}
+// Envia um arquivo como anexo de uma tarefa do Asana.
+async function asanaUpload(id, buf, name, mime) {
+  if (!/^\d+$/.test(String(id || ''))) throw new Error('tarefa inválida');
+  if (buf.length > 100e6) throw new Error('arquivo maior que 100 MB');
+  const nome = String(name || 'arquivo').replace(/[\/\\\r\n"]/g, '_').slice(0, 120) || 'arquivo';
+  const fd = new FormData();
+  fd.append('parent', String(id));
+  fd.append('file', new Blob([buf], {type: /^[\w.+-]+\/[\w.+-]+$/.test(mime || '') ? mime : 'application/octet-stream'}), nome);
+  const r = await fetch('https://app.asana.com/api/1.0/attachments', {method: 'POST', headers: {Authorization: 'Bearer ' + ASANA_TOKEN}, body: fd, signal: AbortSignal.timeout(180000)});
+  const t = await r.text();
+  if (!r.ok) throw new Error(`Asana ${r.status}: ${t.slice(0, 200)}`);
+  return {id: JSON.parse(t).data?.gid ?? null, name: nome};
+}
+
 const detail = {
   agente: async ({agent, id}) => {
     if (!/^[0-9a-f-]{36}$/.test(id || '')) throw new Error('id');
     const d = await openbot(`/v1/agents/${agenteId(agent)}/deliveries/${id}`);
+    if (d.answer) noBanco('agente', () => BANCO.detalhe('agente:' + id, d.answer));
     return {status: d.status, answer: d.answer ?? null, error: d.error ?? null};
   },
   thread: ({account: a, id}) => google('gmail_getThread', {account: account(a), threadId: id, maxBodyCharsPerMessage: 60000, includeHtml: true}),
@@ -252,27 +338,45 @@ const detail = {
       tr: a.transcription?.transcription || trCache[[a.srcURL, a.id].find(midiaOk)] || null}); // srcURL vira file:// depois que o Beeper guarda a mídia; aí vale o id (mxc)
     const people = (info?.participants?.items || []).filter(p => !p.isSelf && !p.isNetworkBot && p.fullName)
       .map(p => ({id: p.id, name: p.fullName, img: mxc(p.imgURL)}));
+    // Reações agrupadas por emoji: quem reagiu e se uma delas é sua. Emoji personalizado (imagem) fica de fora.
+    const eu = new Set((info?.participants?.items || []).filter(p => p.isSelf).map(p => p.id));
+    const nome = new Map((info?.participants?.items || []).map(p => [p.id, p.isSelf ? 'Você' : p.fullName || '']));
+    const reacoes = (l = []) => [...l.filter(r => r.emoji !== false && REACAO.test(r.reactionKey || ''))
+      .reduce((g, r) => { const x = g.get(r.reactionKey) || {k: r.reactionKey, who: [], mine: false}; if (eu.has(r.participantID)) x.mine = true;
+        x.who.push(eu.has(r.participantID) ? 'Você' : nome.get(r.participantID) || ''); return g.set(r.reactionKey, x); }, new Map()).values()];
+    noBanco('chat', () => BANCO.detalhe('beeper:' + id, msgs.filter(m => m.text && m.type !== 'REACTION').slice(-40).map(m => String(m.text).slice(0, 200)).join(' · '),
+      people.map(p => p.name).join(', ')));
     return {people, msgs: msgs.filter(m => m.type !== 'REACTION' && !m.isDeleted)
       .map(m => ({id: m.id, sender: m.isSender ? 'Você' : m.senderName, senderId: m.senderID, img: foto.get(m.senderID) || null, mine: m.isSender, text: m.text, type: m.type,
-        time: m.timestamp, key: m.sortKey, reply: m.linkedMessageID || null, att: (m.attachments || []).map(anexo)}))
+        time: m.timestamp, key: m.sortKey, reply: m.linkedMessageID || null, att: (m.attachments || []).map(anexo), reacts: reacoes(m.reactions)}))
       .sort((a, b) => a.time.localeCompare(b.time))};
   },
   event: ({account: a, id}) => google('calendar_getEvent', {account: account(a), eventId: id}),
   async asana({id}) {
-    const F = 'name,notes,due_on,due_at,start_on,permalink_url,created_at,modified_at,created_by.name,assignee.name,followers.name,parent.name,tags.name,'
-      + 'memberships.project.name,memberships.section.name,custom_fields.name,custom_fields.display_value,dependencies.name,dependents.name,num_likes';
+    if (!/^\d+$/.test(String(id || ''))) throw new Error('tarefa inválida');
+    const F ='name,completed,notes,html_notes,due_on,due_at,start_on,permalink_url,created_at,modified_at,created_by.name,assignee.name,followers.name,parent.name,tags.name,'
+      + 'memberships.project.name,memberships.project.color,memberships.section.name,custom_fields.name,custom_fields.display_value,dependencies.name,dependents.name,num_likes';
     const [t, subs, stories, files] = await Promise.all([
       asana(`/tasks/${id}?opt_fields=${F}`),
       asana(`/tasks/${id}/subtasks?opt_fields=name,completed,due_on`),
-      asana(`/tasks/${id}/stories?opt_fields=type,text,created_by.name,created_at&limit=100`).catch(() => []),
+      asana(`/tasks/${id}/stories?opt_fields=type,text,html_text,created_by.name,created_at&limit=100`).catch(() => []),
       asana(`/attachments?parent=${id}&opt_fields=name,host,size,view_url,created_at`).catch(() => [])]);
     const nm = l => (l || []).map(x => ({id: x.gid, title: x.name}));
-    const story = x => ({id: x.gid, author: x.created_by?.name || 'Asana', at: x.created_at, text: x.text});
-    return {id: t.gid, title: t.name, notes: t.notes, due: t.due_on, dueTime: t.due_at, start: t.start_on,
-      created: t.created_at, modified: t.modified_at, link: t.permalink_url, createdBy: t.created_by?.name, assignee: t.assignee?.name,
-      followers: (t.followers || []).map(f => f.name), tags: (t.tags || []).map(x => x.name), likes: t.num_likes,
+    const story = x => ({id: x.gid, author: x.created_by?.name || 'Asana', at: x.created_at, text: comMencao(x), mentions: mencoesDe(x.html_text).map(m => m.name)});
+    const people = [t.assignee, ...(t.followers || [])].filter(u => u?.gid && u.name).filter((u, i, l) => l.findIndex(v => v.gid === u.gid) === i).map(u => ({id: u.gid, name: u.name}));
+    // Notas: menções aparecem como "@Nome" (e não como link do perfil); a lista volta para salvar sem perder a marcação.
+    const projs = (t.memberships || []).filter(m => m.project).map(m => m.project.name).join(', ');
+    noBanco('asana', () => {
+      if (!BANCO.item('asana:' + t.gid)) BANCO.indexar('asana', [{id: t.gid, title: t.name, project: projs, due: t.due_on, link: t.permalink_url, done: !!t.completed}]);
+      else BANCO.feito('asana:' + t.gid, t.completed);
+      BANCO.detalhe('asana:' + t.gid, [comMencao({text: t.notes, html_text: t.html_notes}).slice(0, 1500), ...subs.map(s => s.name),
+        ...stories.filter(x => x.type === 'comment').slice(-15).map(x => comMencao(x).slice(0, 300))].join(' · '), people.map(u => u.name).join(', '));
+    });
+    return {id: t.gid, title: t.name, done: !!t.completed, notes: comMencao({text: t.notes, html_text: t.html_notes}), notesMentions: mencoesDe(t.html_notes), due: t.due_on, dueTime: t.due_at, start: t.start_on,
+      created: t.created_at, modified: t.modified_at, link: t.permalink_url, createdBy: t.created_by?.name, assignee: t.assignee?.name, assigneeId: t.assignee?.gid || null,
+      followers: (t.followers || []).map(f => f.name), people, tags: (t.tags || []).map(x => x.name), likes: t.num_likes,
       parent: t.parent && {id: t.parent.gid, title: t.parent.name},
-      projects: (t.memberships || []).filter(m => m.project).map(m => ({name: m.project.name, section: m.section?.name})),
+      projects: (t.memberships || []).filter(m => m.project).map(m => ({id: m.project.gid, name: m.project.name, color: m.project.color || null, section: m.section?.name, sectionId: m.section?.gid || null})),
       fields: (t.custom_fields || []).filter(f => f.display_value).map(f => ({name: f.name, value: f.display_value})),
       deps: nm(t.dependencies), blocks: nm(t.dependents),
       subtasks: subs.map(s => ({id: s.gid, title: s.name, done: s.completed, due: s.due_on})),
@@ -280,10 +384,29 @@ const detail = {
       history: stories.filter(x => x.type !== 'comment').map(story),
       files: files.map(f => ({id: f.gid, name: f.name, size: f.size, at: f.created_at, asana: f.host === 'asana', url: f.host === 'asana' ? null : f.view_url}))};
   },
+  // Tarefas do Asana por nome (as suas e as que você enxerga), para escolher onde anexar.
+  asanabusca({q}) {
+    q = String(q || '').trim().slice(0, 100);
+    if (!q) return [];
+    const low = q.toLowerCase();
+    return buscaAsana(q, s => (s || '').toLowerCase().includes(low));
+  },
+  // Seções de um projeto, para mover a tarefa.
+  asanasecoes({project}) {
+    if (!/^\d+$/.test(String(project || ''))) throw new Error('projeto inválido');
+    return cached('asana', 'secoes|' + project, async () => (await asana(`/projects/${project}/sections?opt_fields=name`)).map(x => ({id: x.gid, name: x.name})));
+  },
+  // Pessoas do Asana para marcar num comentário: só id e nome (sem e-mail nem foto).
+  asanapessoas({q}) {
+    q = String(q || '').trim().slice(0, 50);
+    return cached('asana', 'pessoas|' + q.toLowerCase(), async () => (await asana(`/workspaces/${await workspace()}/typeahead?resource_type=user&count=8&opt_fields=name&query=${encodeURIComponent(q)}`))
+      .filter(u => u.gid && u.name).map(u => ({id: u.gid, name: u.name})));
+  },
   async todoist({id}) {
     const [t, comments] = await Promise.all([todoist(`/tasks/${id}`), todoist(`/comments?task_id=${id}`).then(r => r.results).catch(() => [])]);
+    noBanco('todoist', () => BANCO.detalhe('todoist:' + t.id, [String(t.description || '').slice(0, 1500), ...comments.slice(-15).map(c => String(c.content || '').slice(0, 300))].join(' · ')));
     return {id: t.id, title: t.content, description: t.description, due: t.due, priority: t.priority, labels: t.labels, projectId: t.project_id,
-      comments: comments.map(c => ({text: c.content, at: c.posted_at}))};
+      comments: comments.map(c => ({text: c.content, at: c.posted_at, file: c.file_attachment?.file_url ? {name: c.file_attachment.file_name, type: c.file_attachment.file_type, url: c.file_attachment.file_url} : null}))};
   },
   async search({q}) {
     // Busca única em tudo: tarefas, eventos dos próximos 60 dias, e-mails e conversas.
@@ -292,26 +415,39 @@ const detail = {
     const low = q.toLowerCase(), has = s => (s || '').toLowerCase().includes(low);
     const safe = p => p.then(data => ({ok: true, data}), e => ({ok: false, error: e.message}));
     const [asanaR, todoistR, agendaR, gmailR, beeperR] = await Promise.all([
-      safe(cached('asana', '{}', () => read.asana({})).then(l => l.filter(t => has(t.title) || has(t.project)))),
+      safe(buscaAsana(q, has)),
       safe(todoistAll('/tasks/filter?query=' + encodeURIComponent('search: ' + q)).then(l => l.map(t => ({id: t.id, title: t.content, due: t.due?.date?.slice(0, 10)})))),
       safe(cached('agenda', JSON.stringify({days: 60}), () => read.agenda({days: 60})).then(l => l.filter(e => has(e.title) || has(e.location)))),
-      safe(read.gmail({q, max: 15})),
+      safe(read.gmail({q, max: 15}).then(g => { noBanco('gmail', () => BANCO.indexar('gmail', g)); return g; })),
       safe(beeper('messages', 'search', q, '--limit', '20').then(l => l.map(m => ({id: m.id, chatId: m.chatID, sender: m.isSender ? 'Você' : m.senderName, text: m.text, time: m.timestamp}))))]);
-    return {asana: asanaR, todoist: todoistR, agenda: agendaR, gmail: gmailR, beeper: beeperR};
+    // Do banco: o que a busca ao vivo não alcança (concluídos, eventos passados, comentários, respostas de agentes).
+    return {asana: asanaR, todoist: todoistR, agenda: agendaR, gmail: gmailR, beeper: beeperR, local: noBanco('busca', () => BANCO.buscar(q)) || []};
   },
+  // Busca instantânea só no banco local (enquanto digita).
+  buscalocal({q}) { return BANCO.buscar(String(q || '').slice(0, 100)); },
+  // Itens ligados a este (anexo do Beeper → tarefa, pedido ao agente → item, vínculo manual).
+  relacionados({chave}) { return BANCO.relacionados(chaveOk(chave)); },
+  // O que você fez pelo painel nos últimos dias (padrão: hoje).
+  diario({dias}) {
+    const n = clamp(dias, 1, 90, 1);
+    return BANCO.diario(new Date(`${day(new Date(), -(n - 1))}T00:00:00${OFFSET}`).toISOString());
+  },
+  banco() { return BANCO.contagem(); },
 };
 
-// Estado local do painel (notas, foco do dia, hábitos, preferências). Fica só no servidor.
-const loadState = () => { try { return existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {}; } catch { return {}; } };
+// Estado local do painel (notas, foco do dia, hábitos, preferências). Fica no banco, só no servidor.
+const loadState = () => BANCO.estado();
 function setState({key, value}) {
   if (!/^[a-z][a-z0-9_.-]{0,40}$/i.test(key || '')) throw new Error('chave inválida');
   const s = loadState();
   if (value === null) delete s[key]; else s[key] = value;
   if (JSON.stringify(value ?? null).length > 200e3 || Object.keys(s).length > 100) throw new Error('estado grande demais');
-  writeFileSync(STATE + '.tmp', JSON.stringify(s), {mode: 0o600});
-  renameSync(STATE + '.tmp', STATE);
+  BANCO.estadoSet(key, value);
+  // Prévia só de leitura: o banco é de memória, então o estado continua também no arquivo dela.
+  if (READONLY) { writeFileSync(STATE + '.tmp', JSON.stringify(s), {mode: 0o600}); renameSync(STATE + '.tmp', STATE); }
   return s[key] ?? null;
 }
+const chaveOk = k => /^(asana|todoist|agenda|gmail|beeper|agente):[\w.:!@$=+\/-]{1,300}$/.test(k || '') ? k : (() => { throw new Error('item inválido'); })();
 
 const tomorrow = () => day(new Date(), 1);
 // Adiar mantém a hora: troca só o dia. Hora local sem fuso (Todoist) troca a data; hora com fuso anda os dias inteiros.
@@ -356,7 +492,7 @@ const actions = {
     const lib = await openbot('/v1/agents');
     const relay = lib.find(a => a.name === (process.env.POS_RELAY || 'Maestro')) || lib.find(a => a.id === DEV_ID);
     if (!relay) throw new Error('nenhum agente liberado para levar ao canal');
-    const brief = `[Personal OS] O usuário pediu, pelo Personal OS, para levar o pedido abaixo ao canal "${c.name}" (channelId ${c.id}). `
+    const brief = `[Personal OS] O André pediu, pelo Personal OS, para levar o pedido abaixo ao canal "${c.name}" (channelId ${c.id}). `
       + 'Poste no canal com openbot.send_to_channel, com o texto dele como está, sem fazer o trabalho você mesmo. Responda só "Enviado ao canal".\n\n---\n' + String(text).slice(0, 20000);
     const d = await openbot(`/v1/agents/${relay.id}/messages`, {method: 'POST', body: JSON.stringify({text: brief, clientMessageId: randomUUID()})});
     return {id: d.deliveries?.[0]?.id, status: d.deliveries?.[0]?.status, position: d.deliveries?.[0]?.position, relay: {id: relay.id, name: relay.name}, channel: c.name};
@@ -370,18 +506,45 @@ const actions = {
   'asana/update': ({id, title, due, notes}) => asanaPut(id, {...(title && {name: title}), ...(due !== undefined && {due_at: null, due_on: due || null}), ...(notes !== undefined && {notes})}),
   'asana/create': async ({title, due, notes}) => asana('/tasks', {method: 'POST', body: JSON.stringify({data: {
     name: title, assignee: 'me', workspace: await workspace(), ...(due && {due_on: due}), ...(notes && {notes})}})}),
-  'asana/comment': ({id, text}) => asana(`/tasks/${id}/stories`, {method: 'POST', body: JSON.stringify({data: {text}})}),
+  // Menção: cada "@Nome" marcado vira <a data-asana-gid="…"/> no html_text (o Asana avisa a pessoa e a põe como colaboradora).
+  'asana/comment': ({id, text, mentions = []}) => {
+    if (!/^\d+$/.test(String(id || ''))) throw new Error('tarefa inválida');
+    const html = comMencoesHtml(String(text || ''), mentions);
+    return asana(`/tasks/${id}/stories`, {method: 'POST', body: JSON.stringify({data: html ? {html_text: html} : {text}})});
+  },
   'asana/subtask': ({id, done}) => asanaPut(id, {completed: !!done}),
+  'asana/newsub': async ({id, title}) => {
+    const name = String(title || '').trim().slice(0, 1000);
+    if (!/^\d+$/.test(String(id || '')) || !name) throw new Error('subtarefa inválida');
+    const t = await asana(`/tasks/${id}/subtasks?opt_fields=name`, {method: 'POST', body: JSON.stringify({data: {name}})});
+    return {id: t.gid, name: t.name};
+  },
+  // Arquivo de uma conversa do Beeper anexado direto na tarefa: o servidor baixa do Beeper e envia ao Asana (nada passa pelo navegador).
+  'asana/attach': async ({id, u, name, mime}) => {
+    if (!/^\d+$/.test(String(id || ''))) throw new Error('tarefa inválida');
+    return asanaUpload(id, await midia(u), name, mime);
+  },
+  // Notas com menção: "@Nome" de quem foi marcado vira menção de verdade (html_notes); sem menção, texto puro como antes.
+  'asana/notas': ({id, notes, mentions = []}) => {
+    if (!/^\d+$/.test(String(id || ''))) throw new Error('tarefa inválida');
+    const html = comMencoesHtml(String(notes ?? ''), mentions);
+    return asanaPut(id, html ? {html_notes: html} : {notes: String(notes ?? '')});
+  },
+  'asana/secao': ({id, section}) => {
+    if (!/^\d+$/.test(String(id || '')) || !/^\d+$/.test(String(section || ''))) throw new Error('seção inválida');
+    return asana(`/sections/${section}/addTask`, {method: 'POST', body: JSON.stringify({data: {task: String(id)}})});
+  },
+  'asana/responsavel': ({id, user}) => {
+    if (!/^\d+$/.test(String(id || '')) || user != null && !/^\d+$/.test(String(user))) throw new Error('responsável inválido');
+    return asanaPut(id, {assignee: user == null ? null : String(user)});
+  },
 
   'todoist/complete': ({id}) => todoist(`/tasks/${id}/close`, {method: 'POST'}),
   'todoist/reopen': ({id}) => todoist(`/tasks/${id}/reopen`, {method: 'POST'}),
-  'todoist/postpone': async ({id, date = tomorrow()}) => {
-    const due = (await todoist(`/tasks/${id}`)).due, at = !due?.is_recurring && due?.date?.length > 10 ? due.date : null;
-    return todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify(at ? {due_datetime: moveDay(at, date)} : {due_date: date})});
-  },
-  'todoist/update': ({id, title, description, priority, due, dueString, labels}) => todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify({
+  'todoist/postpone': async ({id, date = tomorrow()}) => todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify(await todoistDue(id, date))}),
+  'todoist/update': async ({id, title, description, priority, due, dueString, labels}) => todoist(`/tasks/${id}`, {method: 'POST', body: JSON.stringify({
     ...(title && {content: title}), ...(description !== undefined && {description}), ...(priority && {priority: clamp(priority, 1, 4, 1)}),
-    ...(due && {due_date: due}), ...(dueString && {due_string: dueString}), ...(due === null && {due_string: 'no date'}), ...(labels && {labels})})}),
+    ...(due && await todoistDue(id, due)), ...(dueString && {due_string: dueString}), ...(due === null && {due_string: 'no date'}), ...(labels && {labels})})}),
   'todoist/move': ({id, projectId}) => todoist(`/tasks/${id}/move`, {method: 'POST', body: JSON.stringify({project_id: projectId})}),
   'todoist/add': ({text}) => todoist('/tasks/quick', {method: 'POST', body: JSON.stringify({text})}),
   'todoist/create': ({title, description, due, dueString, priority, projectId, labels}) => todoist('/tasks', {method: 'POST', body: JSON.stringify({
@@ -414,6 +577,11 @@ const actions = {
     if (!Array.isArray(mentions) || mentions.length > 50 || mentions.some(m => !/^@[\w.=\/+-]+:[\w.-]+$/.test(String(m)))) throw new Error('menção inválida');
     return beeper('send', 'text', '--to', id, '--message=' + text, ...(replyTo ? ['--reply-to', String(replyTo)] : []), ...mentions.flatMap(m => ['--mention=' + m]));
   },
+  // Reagir ou tirar a reação: só emoji, numa mensagem da própria conversa.
+  'beeper/react': ({id, msg, key, off}) => {
+    if (!/^[\w.:!@$-]+$/.test(String(msg || '')) || !REACAO.test(String(key || ''))) throw new Error('reação inválida');
+    return beeper('send', off ? 'unreact' : 'react', '--to', String(id), '--id', String(msg), '--reaction=' + key);
+  },
   'beeper/read': chat('mark-read'),
   'beeper/unread': chat('mark-unread'),
   'beeper/archive': chat('archive'),
@@ -424,10 +592,36 @@ const actions = {
   'beeper/unmute': chat('unmute'),
 
   'state/set': setState,
+
+  // Desfazer pelo diário: roda a ação inversa guardada (só as de inverso exato: concluir, arquivar, estrela, fixar…).
+  'diario/desfazer': async ({id}) => {
+    const inv = BANCO.paraDesfazer(id);
+    const out = await actions[inv.acao](inv.corpo);
+    BANCO.marcarDesfeito(id, inv);
+    forget(SOURCE[inv.acao.split('/')[0]]);
+    return {acao: inv.acao, chave: inv.chave, out: out ?? null};
+  },
+  'vinculo/ligar': ({a, b}) => BANCO.ligar(chaveOk(a), chaveOk(b), 'manual'),
+  'vinculo/desligar': ({a, b}) => BANCO.desligar(chaveOk(a), chaveOk(b)),
 };
+// Depois de cada ação: diário, vínculos e pedidos aos agentes no banco (nunca derruba a ação).
+function anotar(acao, b, out) {
+  noBanco('diario', () => {
+    if (acao === 'agente/enviar' || acao === 'canal/enviar') {
+      const ag = (cache.get('agentes|{}')?.data || []).find(x => x.id === b.agentId), nome = acao === 'canal/enviar' ? 'canal ' + (out?.channel || '') : ag?.name || 'agente';
+      if (out?.id) {
+        BANCO.novo('agente:' + out.id, 'agente', String(b.text || '').split('\n---\n')[0].split('\n').find(l => l.trim()) || 'Pedido', nome, {agentId: acao === 'canal/enviar' ? b.channelId : b.agentId, id: out.id, canal: acao === 'canal/enviar'});
+        if (b.item) BANCO.ligar(chaveOk(b.item), 'agente:' + out.id, 'pedido');
+      }
+      return BANCO.registrar(acao, b, nome);
+    }
+    if (acao === 'asana/attach' && b.de) BANCO.ligar('asana:' + b.id, chaveOk(b.de), 'anexo');
+    BANCO.registrar(acao, b, acao.endsWith('/create') || acao === 'todoist/add' ? b.title || b.text : acao === 'gmail/send' ? b.subject : '');
+  });
+}
 const SOURCE = {habito: 'habitos', asana: 'asana', todoist: 'todoist', agenda: 'agenda', gmail: 'gmail', beeper: 'beeper'};
 
-// Automações (só leitura): rotinas do OpenBot (arquivo gravado por uma rotina de coleta),
+// Automações (só leitura): rotinas do OpenBot (arquivo gravado pela rotina de coleta do DEV),
 // timers do servidor e vigias. Nunca devolve instruções, payloads, URLs nem cabeçalhos.
 const ROTINAS = process.env.POS_ROTINAS || new URL('./automacoes.json', import.meta.url).pathname;
 const VIGIAS = process.env.POS_VIGIAS || '';
@@ -553,6 +747,7 @@ async function enviarArquivo({id, name, mime, caption, replyTo}, req) {
 }
 
 // Mídia das mensagens do Beeper (fotos, vídeos, áudios, arquivos), baixada pelo beeper-agent. Só o que pode abrir na página vai inline.
+const REACAO = /^(?=.{1,24}$)(?![\x00-\x7f]+$)[\p{Extended_Pictographic}\p{Emoji_Component}‍️⃣]+$/u;
 const midiaOk = u => /^(local)?mxc:\/\/[\w.-]+\/[\w-]+(\?encryptedFileInfoJSON=[\w%=+/-]+)?$/.test(u || '');
 const INLINE = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm|quicktime)|audio\/(ogg|mpeg|mp4|aac|webm|x-m4a|wav)|application\/pdf)$/;
 const mdCache = new Map();
@@ -593,27 +788,31 @@ function transcrever(u) {
   return job;
 }
 
-// Imagens dos e-mails pelo próprio servidor: a página não carrega nada de fora e o remetente não vê o IP do usuário.
+// Imagens dos e-mails pelo próprio servidor: a página não carrega nada de fora e o remetente não vê o IP do André.
 // Só http(s) para endereço público, só image/*, até 15 MB.
 const privado = ip => /^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])|22[4-9]|2[3-5]\d)\./.test(ip)
   || /^(::1?|f[cd]|fe[89ab]|::ffff:)/i.test(ip);
 const imgCache = new Map();
-async function imagem(u) {
-  if (imgCache.has(u)) return imgCache.get(u);
+// pdf: também aceita PDF (anexo do Todoist aberto no visualizador do painel).
+async function imagem(u, pdf = false) {
+  const ck = (pdf ? 'pdf:' : '') + u;
+  if (imgCache.has(ck)) return imgCache.get(ck);
   let url = new URL(u);
   for (let i = 0; i < 4; i++) {
     if (!/^https?:$/.test(url.protocol)) throw new Error('url');
     const host = url.hostname.replace(/^\[|\]$/g, '');
     const ips = isIP(host) ? [host] : (await lookup(host, {all: true})).map(x => x.address);
     if (!ips.length || ips.some(privado)) throw new Error('endereço bloqueado');
-    const r = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {'User-Agent': 'Mozilla/5.0', Accept: 'image/*'}});
+    // Arquivo enviado ao Todoist só abre com o token; ele vai só no primeiro pedido, ao próprio Todoist.
+    const tk = i === 0 && url.protocol === 'https:' && /(^|\.)todoist\.com$/i.test(host) ? {Authorization: 'Bearer ' + TODOIST_TOKEN} : {};
+    const r = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {'User-Agent': 'Mozilla/5.0', Accept: pdf ? 'image/*,application/pdf' : 'image/*', ...tk}});
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), url); continue; }
     const type = r.headers.get('content-type') || '';
-    if (!r.ok || !/^image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)/i.test(type)) throw new Error('não é imagem');
+    if (!r.ok || !(/^image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)/i.test(type) || pdf && /^application\/pdf/i.test(type))) throw new Error('não é imagem');
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length > 15e6) throw new Error('grande demais');
     const out = {type, buf};
-    imgCache.set(u, out);
+    imgCache.set(ck, out);
     let total = 0; for (const [k, v] of [...imgCache].reverse()) { total += v.buf.length; if (total > 60e6) imgCache.delete(k); }
     return out;
   }
@@ -687,7 +886,7 @@ http.createServer(async (req, res) => {
   const p = Object.fromEntries(url.searchParams);
   const [, api, a, b] = url.pathname.split('/');
   try {
-    // Endereço público (POS_PUBLIC_HOST): exige senha + código; a Tailscale segue como antes.
+    // Endereço público (painel.fazpormim.tech): exige senha + código; a Tailscale segue como antes.
     const pub = auth.isPublic(req), csrf = () => req.headers['x-pos'] !== '1' || !req.headers['content-type']?.startsWith('application/json');
     if (res.card && api === 'auth') return send(req, res, 404, {error: 'not found'});
     if (api === 'auth') {
@@ -766,12 +965,36 @@ http.createServer(async (req, res) => {
       try { const {type, buf} = await imagem(p.u || ''); res.writeHead(200, {'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'"}); return res.end(buf); }
       catch { res.writeHead(404, {'Cache-Control': 'private, max-age=3600'}); return res.end(); }
     }
+    // Anexo de comentário do Todoist (imagem ou PDF) para o visualizador: só endereços do próprio Todoist.
+    if (req.method === 'GET' && api === 'api' && a === 'tdfile' && !b) {
+      if (!/^https:\/\/([\w-]+\.)*todoist\.com\//i.test(p.u || '')) return send(req, res, 400, {error: 'url'});
+      try {
+        const {type, buf} = await imagem(p.u, true), pdf = /^application\/pdf/i.test(type);
+        res.writeHead(200, {'Content-Type': pdf ? 'application/pdf' : type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff',
+          'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(String(p.name || 'anexo').slice(0, 120))}`, ...(!pdf && {'Content-Security-Policy': "default-src 'none'; sandbox"})});
+        return res.end(buf);
+      } catch { res.writeHead(404, {'Cache-Control': 'private, max-age=600'}); return res.end(); }
+    }
     if (req.method === 'GET' && api === 'api' && a === 'detail' && Object.hasOwn(detail, b)) return send(req, res, 200, await detail[b](p));
     if (req.method === 'POST' && api === 'api' && a === 'beeper' && b === 'file') {
       if (READONLY) return send(req, res, 403, {error: 'Prévia só de leitura: ações desligadas.'});
       if (req.headers['x-pos'] !== '1' || req.headers['content-type'] !== 'application/octet-stream') return send(req, res, 403, {error: 'csrf'});
       const out = await enviarArquivo(p, req);
+      anotar('beeper/file', {id: p.id});
       forget('beeper'); console.log('acao beeper/file ok');
+      return send(req, res, 200, {ok: true, result: out});
+    }
+    // Arquivo do computador direto para uma tarefa do Asana (até 100 MB, em memória, nada fica em disco).
+    if (req.method === 'POST' && api === 'api' && a === 'asana' && b === 'file') {
+      if (READONLY) return send(req, res, 403, {error: 'Prévia só de leitura: ações desligadas.'});
+      if (req.headers['x-pos'] !== '1' || req.headers['content-type'] !== 'application/octet-stream') return send(req, res, 403, {error: 'csrf'});
+      if (!/^\d+$/.test(p.id || '')) return send(req, res, 400, {error: 'tarefa inválida'});
+      const buf = await new Promise((ok, fail) => { const parts = []; let n = 0;
+        req.on('data', c => { if ((n += c.length) > 100e6) { req.destroy(); fail(new Error('arquivo maior que 100 MB')); } else parts.push(c); });
+        req.on('end', () => ok(Buffer.concat(parts))); req.on('error', fail); });
+      const out = await asanaUpload(p.id, buf, p.name, p.mime);
+      anotar('asana/file', {id: p.id});
+      forget('asana'); console.log('acao asana/file ok');
       return send(req, res, 200, {ok: true, result: out});
     }
     if (req.method === 'POST' && api === 'api' && a === 'transcribe' && !b) {
@@ -784,7 +1007,8 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && api === 'api' && Object.hasOwn(actions, `${a}/${b}`)) {
       if (READONLY && a !== 'state') return send(req, res, 403, {error: 'Prévia só de leitura: ações desligadas.'});
       if (req.headers['x-pos'] !== '1' || !req.headers['content-type']?.startsWith('application/json')) return send(req, res, 403, {error: 'csrf'});
-      const out = await actions[`${a}/${b}`](await readBody(req));
+      const corpo = await readBody(req), out = await actions[`${a}/${b}`](corpo);
+      anotar(`${a}/${b}`, corpo, out);
       if (SOURCE[a]) forget(SOURCE[a]);
       if (a === 'todoist') forget('projects');
       console.log(`acao ${a}/${b} ok`);

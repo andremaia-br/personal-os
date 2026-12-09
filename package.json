@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Painel único: agenda, tarefas, e-mail e mensagens, com agentes do OpenBot.",
-  "engines": {"node": ">=22"},
+  "engines": {"node": ">=22.13"},
   "scripts": {"start": "node server.mjs"},
   "dependencies": {"qrcode": "^1.5.4"}
 }

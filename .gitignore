@@ -9,3 +9,5 @@ state*.json
 !exemplo.env
 *.log
 *.bak*
+*.db
+*.db-*
