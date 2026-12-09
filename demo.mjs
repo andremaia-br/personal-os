@@ -108,8 +108,8 @@ const state = {agentes: [
 ].filter(x => x.a)};
 
 const automacoes = {rotinas: {ok: true, data: {coletadoEm: new Date().toISOString(), agentes: AG.map(a => ({id: a.id, nome: a.name})), rotinas: [
-  {agenteId: ag('carteiro')?.id, agente: 'Carteiro', id: 'r1', nome: 'Triagem da caixa de entrada', tipo: 'agenda', ativa: true, fuso: TZ, agenda: {kind: 'daily', time: '07:00'}, proxima: hora(1, '07:00'), ultima: {em: hora(0, '07:00'), status: 'ok'}},
-  {agenteId: ag('assistente')?.id, agente: 'Assistente Executivo', id: 'r2', nome: 'Resumo do dia', tipo: 'agenda', ativa: true, fuso: TZ, agenda: {kind: 'daily', time: '06:30'}, proxima: hora(1, '06:30'), ultima: {em: hora(0, '06:30'), status: 'ok'}},
+  {agenteId: ag('carteiro')?.id, agente: 'Carteiro', id: 'r1', nome: 'Triagem da caixa de entrada', tipo: 'agenda', ativa: true, fuso: TZ, agenda: {kind: 'daily', time: '07:00'}, proxima: hora(1, '07:00'), ultima: {em: hora(0, '07:00'), status: 'failed', motivo: 'O Gmail recusou a conexão (exemplo)'}},
+  {agenteId: ag('assistente')?.id, agente: 'Assistente Executivo', id: 'r2', nome: 'Resumo do dia', tipo: 'agenda', ativa: true, fuso: TZ, agenda: {kind: 'daily', time: '06:30'}, proxima: hora(1, '06:30'), ultima: {em: hora(0, '06:30'), status: 'succeeded'}},
   {agenteId: ag('coach')?.id, agente: 'Coach', id: 'r3', nome: 'Check-in da noite', tipo: 'agenda', ativa: false, fuso: TZ, agenda: {kind: 'daily', time: '21:30'}, proxima: null, ultima: null}]}},
   timers: {ok: true, data: []}, vigias: {ok: true, data: []}, at: new Date().toISOString()};
 

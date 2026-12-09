@@ -83,6 +83,25 @@ The ✦ button at the top (or **Ctrl+K → Falar com um agente**, "talk to an ag
 
 ---
 
+## More than a personal panel
+
+What drives Personal OS is a pattern: **any source becomes a column, and any item becomes a request to an agent**. Calendar, email and tasks are just the first use. The same skeleton works for other things:
+
+| Possibility | What already exists | Status |
+|---|---|---|
+| **Control panel for the agents** | The **Automações** (Automations) screen: the routines of every OpenBot agent, with their schedule, last and next run and failures highlighted, filterable by agent. It also shows the server's timers and watchdogs. The **Agentes** screen lists every agent, with figure, color, who accepts requests and the conversation history. | ✓ Ready, read-only |
+| **A screen for what is connected to OpenBot** | The server already speaks MCP: Calendar and Gmail come from an MCP server, and `conectores/mcp.mjs` talks to any MCP server over HTTP. Each MCP becomes a column with a small adapter, as the [guide](docs/ADAPT.en.md) shows. | Partial: the adapter is written by hand |
+| A column that builds itself from an MCP server's tools | — | Idea |
+| Operations overview: what each agent is doing right now, what is queued and the last error, on one screen | The Agents screen already shows the state of each request made from the panel (queued, working, answered) | Idea, with the base in place |
+| An on-call agent that watches a column and leaves the plan ready for you to click Apply | The command bar already builds the plan with Apply and Undo | Idea |
+| Ready-made desks per area (sales, support, school, finance), built from other sources | The column format and the adaptation guide | Idea |
+
+![Automations screen: each agent's routines, with the triage failure highlighted](docs/img/12-automacoes.webp)
+
+<sub>Demo data. Routines come from a JSON file (`POS_ROTINAS`), written by an OpenBot routine that lists the agents' routines. The panel never shows their instructions, URLs or headers.</sub>
+
+---
+
 ## The rest of the panel
 
 <table>

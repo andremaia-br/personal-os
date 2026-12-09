@@ -83,6 +83,25 @@ El botón ✦ de arriba (o **Ctrl+K → Falar com um agente**, "hablar con un ag
 
 ---
 
+## Más que un panel personal
+
+Lo que mueve a Personal OS es un patrón: **cualquier fuente se vuelve una columna, y cualquier elemento se vuelve un pedido a un agente**. Calendario, correo y tareas son solo el primer uso. El mismo esqueleto sirve para otras cosas:
+
+| Posibilidad | Lo que ya existe | Situación |
+|---|---|---|
+| **Panel de control de los agentes** | La pantalla **Automações** (Automatizaciones): las rutinas de todos los agentes de OpenBot, con su programación, la última y la próxima ejecución y los fallos destacados, con filtro por agente. También muestra los timers del servidor y las vigilancias. La pantalla **Agentes** lista todos los agentes, con figura, color, quién acepta pedidos y el historial de conversaciones. | ✓ Listo, solo lectura |
+| **Una pantalla para lo que está conectado a OpenBot** | El servidor ya habla MCP: el Calendario y Gmail vienen de un servidor MCP, y `conectores/mcp.mjs` habla con cualquier servidor MCP por HTTP. Cada MCP se vuelve una columna con un adaptador pequeño, como muestra la [guía](docs/ADAPTAR.es.md). | Parcial: el adaptador se escribe a mano |
+| Columna que se arma sola a partir de las herramientas de un MCP | — | Idea |
+| Vista general de la operación: qué hace cada agente ahora, qué está en cola y el último error, en una sola pantalla | La pantalla Agentes ya muestra el estado de cada pedido hecho desde el panel (en cola, trabajando, respondido) | Idea, con la base lista |
+| Agente de guardia que vigila una columna y deja el plan listo para que hagas clic en Aplicar | La barra de comandos ya arma el plan con Aplicar y Deshacer | Idea |
+| Mesas listas por área (ventas, soporte, escuela, finanzas), armadas con otras fuentes | El formato de columna y la guía de adaptación | Idea |
+
+![Pantalla Automatizaciones: rutinas de cada agente, con el fallo de la clasificación destacado](docs/img/12-automacoes.webp)
+
+<sub>Datos de la demostración. Las rutinas vienen de un archivo JSON (`POS_ROTINAS`), escrito por una rutina de OpenBot que lista las rutinas de los agentes. El panel nunca muestra sus instrucciones, URLs ni cabeceras.</sub>
+
+---
+
 ## El resto del panel
 
 <table>

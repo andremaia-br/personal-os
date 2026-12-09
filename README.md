@@ -83,6 +83,25 @@ O botão ✦ no topo (ou **Ctrl+K → Falar com um agente**) abre a tela **Agent
 
 ---
 
+## Mais que um painel pessoal
+
+O que move o Personal OS é um padrão: **qualquer fonte vira uma coluna, e qualquer item vira um pedido a um agente**. Agenda, e-mail e tarefas são só o primeiro uso. O mesmo esqueleto serve para outras coisas:
+
+| Possibilidade | O que já existe | Situação |
+|---|---|---|
+| **Painel de controle dos agentes** | Tela **Automações**: as rotinas de todos os agentes do OpenBot, com o agendamento, a última e a próxima execução e as falhas em destaque, com filtro por agente. Mostra também os timers do servidor e as vigias. Na tela **Agentes**, a lista de todos os agentes, com figura, cor, quem aceita pedidos e o histórico das conversas. | ✓ Pronto, só leitura |
+| **Uma tela para o que está ligado ao OpenBot** | O servidor já fala MCP: a Agenda e o Gmail vêm de um servidor MCP, e `conectores/mcp.mjs` conversa com qualquer servidor MCP por HTTP. Cada MCP vira uma coluna com um adaptador pequeno, como mostra o [guia](docs/ADAPTAR.md). | Parcial: o adaptador é escrito à mão |
+| Coluna que se monta sozinha a partir das ferramentas de um MCP | — | Ideia |
+| Visão geral da operação: o que cada agente está fazendo agora, o que está na fila e o último erro, numa tela só | A tela Agentes já mostra o estado de cada pedido feito pelo painel (na fila, trabalhando, respondido) | Ideia, com a base pronta |
+| Agente de plantão que vigia uma coluna e deixa o plano pronto para você clicar em Aplicar | A barra de comando já monta o plano com Aplicar e Desfazer | Ideia |
+| Mesas prontas por área (vendas, suporte, escola, finanças), montadas com outras fontes | O formato de coluna e o guia de adaptação | Ideia |
+
+![Tela Automações: rotinas de cada agente, com a falha da triagem em destaque](docs/img/12-automacoes.webp)
+
+<sub>Dados da demonstração. As rotinas vêm de um arquivo JSON (`POS_ROTINAS`), gravado por uma rotina do OpenBot que lista as rotinas dos agentes. O painel nunca mostra as instruções, URLs nem cabeçalhos delas.</sub>
+
+---
+
 ## O resto do painel
 
 <table>
