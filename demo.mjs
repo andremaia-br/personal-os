@@ -1,0 +1,168 @@
+// Demonstração do Personal OS sem nenhuma conta: serve o index.html com dados inventados.
+// Uso: node demo.mjs  →  http://127.0.0.1:8090/   (porta: DEMO_PORT). Ações respondem "ok" e não gravam nada.
+import http from 'node:http';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+
+const PORT = Number(process.env.DEMO_PORT || 8090);
+const TZ = 'America/Sao_Paulo', OFF = '-03:00';
+const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const FIG = JSON.parse(readFileSync(new URL('./demo/figuras.json', import.meta.url), 'utf8'));
+
+const dia = (n = 0) => new Intl.DateTimeFormat('en-CA', {timeZone: TZ}).format(new Date(Date.now() + n * 864e5));
+const hora = (n, hm) => `${dia(n)}T${hm}:00${OFF}`;
+const hoje = dia(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, seg = dia(-dow);
+// DEMO_AGORA=10:20 fixa o "agora" das mensagens (para prints); sem ele, vale a hora real.
+const AGORA = process.env.DEMO_AGORA ? Date.parse(`${hoje}T${process.env.DEMO_AGORA}:00${OFF}`) : Date.now();
+const minAtras = m => new Date(AGORA - m * 6e4).toISOString();
+
+// Agenda: conta "colegio" = Trabalho, "andre" = Pessoal (as mesmas chaves do exemplo.env)
+let n = 0;
+const ev = (d, ini, fim, title, account = 'colegio', x = {}) => ({id: 'ev' + ++n, account, title, start: ini ? hora(d, ini) : dia(d), end: fim ? hora(d, fim) : dia(d + 1),
+  allDay: !ini, link: 'https://calendar.google.com/', location: null, organizer: 'voce@empresa.com', mine: true, attendees: 0, ...x});
+const agenda = [
+  ev(0, '08:00', '08:30', 'Reunião rápida da equipe', 'colegio', {attendees: 6}),
+  ev(0, '09:30', '11:00', 'Revisão do planejamento do trimestre', 'colegio', {location: 'Sala 2', attendees: 4}),
+  ev(0, '12:30', '13:30', 'Almoço com Marina', 'andre', {location: 'Café Jardim'}),
+  ev(0, '15:00', '15:45', 'Chamada com fornecedor de uniformes', 'colegio', {mine: false, organizer: 'vendas@fornecedor.com', attendees: 3, response: 'needsAction'}),
+  ev(0, '18:30', '19:30', 'Academia', 'andre'),
+  ev(1, '08:00', '09:00', 'Conselho de classe', 'colegio', {attendees: 12, mine: false, response: 'accepted'}),
+  ev(1, '14:00', '15:30', 'Entrevista: coordenação', 'colegio', {attendees: 3}),
+  ev(1, '20:00', '21:00', 'Jantar em família', 'andre'),
+  ev(2, null, null, 'Feira de ciências', 'colegio'),
+  ev(2, '10:00', '11:00', 'Dentista', 'andre', {location: 'Clínica Sorriso'}),
+  ev(3, '09:00', '10:30', 'Workshop de IA para professores', 'colegio', {attendees: 18}),
+  ev(3, '16:00', '17:00', 'Mentoria semanal', 'andre'),
+  ev(4, '11:00', '12:00', 'Fechamento do mês', 'colegio', {attendees: 5}),
+  ev(-1, '10:00', '11:00', 'Planejamento de conteúdo', 'colegio'),
+  ev(-2, '15:00', '16:00', 'Visita à obra da quadra', 'colegio'),
+  ev(6, null, null, 'Aniversário da Júlia', 'andre'),
+];
+
+const asana = [
+  ['Aprovar o layout novo da página de matrículas', -2, 'Lançamento do site', 3],
+  ['Revisar contrato do transporte escolar', -1, 'Operações', 0],
+  ['Enviar pauta do conselho de classe', 0, 'Coordenação', 2],
+  ['Fechar orçamento da formatura', 0, 'Eventos', 4],
+  ['Publicar o calendário de provas', 0, 'Coordenação', 0],
+  ['Checklist da feira de ciências', 1, 'Eventos', 6],
+  ['Atualizar fotos da equipe no site', 2, 'Lançamento do site', 1],
+  ['Relatório de inadimplência', 3, 'Financeiro', 0],
+  ['Plano de formação dos professores 2027', 6, 'Coordenação', 5],
+  ['Ideias para a campanha de rematrícula', null, 'Marketing', 0],
+].map(([title, d, project, subtasks], i) => ({id: 'as' + i, title, due: d === null ? null : dia(d), dueTime: null, project, subtasks, modified: minAtras(i * 37), link: 'https://app.asana.com/'}));
+
+const PROJ = [{id: 'p0', name: 'Inbox', color: 'grey', inbox: true}, {id: 'p1', name: '🎯 Pessoal', color: 'red'}, {id: 'p2', name: '💼 Trabalho', color: 'blue'}, {id: 'p3', name: '🏠 Casa', color: 'green'}];
+const todoist = [
+  ['Pagar o IPVA', -1, 'p3', 4], ['Ligar para o contador', 0, 'p2', 3, '10:00'], ['Comprar presente da Júlia', 0, 'p1', 2],
+  ['Ler 20 páginas', 0, 'p1', 1, null, true], ['Responder a proposta da agência', 0, 'p2', 4], ['Agendar revisão do carro', 1, 'p3', 2],
+  ['Separar documentos do financiamento', 1, 'p3', 3], ['Preparar a aula de sábado', 2, 'p2', 2], ['Trocar o filtro de água', 4, 'p3', 1],
+  ['Planejar férias de janeiro', 7, 'p1', 2], ['Ideia: newsletter mensal para os pais', null, 'p0', 1], ['Ver curso de fotografia', null, 'p1', 1],
+].map(([title, d, pid, priority, t, recurring], i) => ({id: 'td' + i, title, description: '', due: d === null ? null : dia(d), dueTime: t ? `${dia(d)}T${t}:00` : null,
+  dueString: recurring ? 'todo dia' : null, recurring: !!recurring, priority, labels: [], projectId: pid, project: PROJ.find(p => p.id === pid).name, order: i, link: 'https://todoist.com/'}));
+
+const mail = (i, from, subject, snippet, min, x = {}) => ({id: 'm' + i, threadId: 't' + i, from, to: '<voce@empresa.com>', subject, snippet, date: AGORA - min * 6e4,
+  unread: false, starred: false, important: false, inbox: true, ...x});
+const gmail = {accounts: {colegio: {label: 'Trabalho', email: 'voce@empresa.com'}, andre: {label: 'Pessoal', email: 'voce@gmail.com'}}, inbox: {
+  colegio: [
+    mail(1, '"Ana Souza" <ana@empresa.com>', 'Pauta do conselho de classe', 'Segue a pauta para quinta. Consegue incluir o ponto sobre recuperação paralela?', 12, {unread: true, important: true}),
+    mail(2, '"Financeiro" <financeiro@empresa.com>', 'Orçamento da formatura: 3 propostas', 'Recebemos as três propostas. A mais barata não inclui o buffet, veja a planilha anexa.', 48, {unread: true}),
+    mail(3, '"Carlos Lima" <carlos@fornecedor.com>', 'Confirmação: chamada às 15h', 'Confirmado para hoje às 15h. Vou mostrar as amostras dos novos uniformes.', 95),
+    mail(4, '"Secretaria" <secretaria@empresa.com>', 'Matrículas: 42 novas esta semana', 'Resumo semanal das matrículas por série, com comparação ao ano passado.', 180, {starred: true}),
+    mail(5, '"TI" <ti@empresa.com>', 'Manutenção do Wi-Fi no sábado', 'A rede ficará fora do ar das 8h às 12h para troca dos pontos de acesso.', 420)],
+  andre: [
+    mail(6, '"Marina" <marina@exemplo.com>', 'Almoço hoje?', 'Pode ser no Café Jardim às 12h30? Levo os rascunhos do projeto.', 25, {unread: true}),
+    mail(7, '"Banco Exemplo" <avisos@banco.exemplo>', 'Sua fatura fechou', 'A fatura de dezembro já está disponível no app.', 130, {unread: true}),
+    mail(8, '"Livraria Online" <pedidos@livraria.exemplo>', 'Seu pedido saiu para entrega', 'O pedido #48213 chega hoje até as 18h.', 300),
+    mail(9, '"Newsletter Design" <news@design.exemplo>', '10 painéis bonitos para inspirar', 'Uma seleção de interfaces calmas, com muito respiro e tipografia clara.', 900),
+    mail(10, '"Pedro" <pedro@exemplo.com>', 'Fotos da viagem', 'Subi as fotos no álbum compartilhado, dá uma olhada quando puder.', 1500)]}};
+
+const chat = (i, title, network, type, unread, preview, min, x = {}) => ({id: 'c' + i, title, network, type, unread, muted: false, pinned: false, archived: false,
+  last: minAtras(min), preview: {sender: type === 'group' ? preview[0] : title, text: preview[1]}, ...x});
+const beeper = [
+  chat(1, 'Marina Alves', 'WhatsApp', 'single', 2, ['Marina', 'Chego em 10 min 🙂'], 3, {pinned: true}),
+  chat(2, 'Coordenação', 'WhatsApp', 'group', 5, ['Ana', 'Pessoal, a pauta de quinta está no e-mail'], 9),
+  chat(3, 'Família', 'WhatsApp', 'group', 0, ['Mãe', 'Domingo almoço aqui?'], 40),
+  chat(4, 'Pedro Costa', 'Telegram', 'single', 1, ['Pedro', 'Viu as fotos?'], 64),
+  chat(5, 'Equipe do site', 'Telegram', 'group', 0, ['Rafa', 'Subi a versão nova na prévia'], 120),
+  chat(6, 'Júlia', 'Instagram', 'single', 0, ['Júlia', 'Obrigada!! ❤️'], 300),
+  chat(7, 'Fornecedor de uniformes', 'WhatsApp', 'single', 0, ['Carlos', 'Amostras separadas para hoje'], 520),
+  chat(8, 'Pais do 5º ano', 'WhatsApp', 'group', 12, ['Patrícia', 'A feira começa que horas?'], 30, {muted: true}),
+];
+
+const habitos = [['Beber 2 L de água', '#2E86DE', 'completed', 12], ['Meditar 10 min', '#8E44AD', 'completed', 5], ['Ler', '#E0861D', 'inprogress', 3],
+  ['Treinar', '#27AE60', 'inprogress', 2], ['Sem tela depois das 22h', '#C0392B', 'inprogress', 0]]
+  .map(([name, color, status, streak], i) => ({id: 'h' + i, name, status, color, type: 'good', streak, cur: status === 'completed' ? 1 : 0, target: 1, unit: 'rep', period: 'daily'}));
+
+const AG = [['carteiro', 'Carteiro', 'E-mail: tria, responde e arquiva'], ['mensageiro', 'Mensageiro', 'WhatsApp e Telegram'], ['gestor', 'Gestor de Projetos', 'Projetos e prazos no Asana'],
+  ['assistente', 'Assistente Executivo', 'Agenda e tarefas do dia'], ['maestro', 'Maestro', 'Orquestrador'], ['dev', 'DEV', 'Código e servidor'], ['designer', 'Designer de Sites', 'Interface'],
+  ['arte', 'Diretor de Arte', 'Imagens e peças'], ['coach', 'Coach', 'Hábitos e foco'], ['revisor', 'Revisor de Telas', 'Confere telas'], ['testador', 'Testador', 'Testes ponta a ponta'], ['video', 'Videomaker', 'Vídeos curtos']]
+  .filter(([k]) => FIG[k]).map(([k, name, title]) => ({id: 'demo-' + k, name, title, hue: FIG[k].hue, auto: true, av: 'demo'}));
+const canais = [{id: 'ch1', name: 'Personal OS', title: 'Painel único', lead: 'DEV', members: 5}, {id: 'ch2', name: 'Site novo', title: 'Lançamento do site', lead: 'DEV', members: 4}];
+const ag = k => AG.find(a => a.id === 'demo-' + k);
+const state = {agentes: [
+  {a: ag('carteiro')?.id, n: 'Carteiro', q: 'Arquive os e-mails inúteis da caixa de entrada.', at: minAtras(50), id: randomUUID(), st: 'completed', pos: 0, err: null,
+    ans: 'Encontrei **7 e-mails** de propaganda e avisos automáticos:\n- 4 newsletters\n- 2 promoções\n- 1 aviso de entrega já recebido\n\nArquivei os 7. Nada importante ficou de fora.'},
+  {a: ag('assistente')?.id, n: 'Assistente Executivo', q: 'Passe os eventos de hoje depois das 17h para amanhã.', at: minAtras(20), id: randomUUID(), st: 'completed', pos: 0, err: null,
+    ans: 'Movi **Academia** para amanhã às 18h30. O resto da tarde ficou como estava.'},
+].filter(x => x.a)};
+
+const automacoes = {rotinas: {ok: true, data: {coletadoEm: new Date().toISOString(), agentes: AG.map(a => ({id: a.id, nome: a.name})), rotinas: [
+  {agenteId: ag('carteiro')?.id, agente: 'Carteiro', id: 'r1', nome: 'Triagem da caixa de entrada', tipo: 'agenda', ativa: true, fuso: TZ, agenda: {kind: 'daily', time: '07:00'}, proxima: hora(1, '07:00'), ultima: {em: hora(0, '07:00'), status: 'ok'}},
+  {agenteId: ag('assistente')?.id, agente: 'Assistente Executivo', id: 'r2', nome: 'Resumo do dia', tipo: 'agenda', ativa: true, fuso: TZ, agenda: {kind: 'daily', time: '06:30'}, proxima: hora(1, '06:30'), ultima: {em: hora(0, '06:30'), status: 'ok'}},
+  {agenteId: ag('coach')?.id, agente: 'Coach', id: 'r3', nome: 'Check-in da noite', tipo: 'agenda', ativa: false, fuso: TZ, agenda: {kind: 'daily', time: '21:30'}, proxima: null, ultima: null}]}},
+  timers: {ok: true, data: []}, vigias: {ok: true, data: []}, at: new Date().toISOString()};
+
+const wrap = data => ({ok: true, data, ms: 3, age: 0});
+const all = () => ({agentes: wrap(AG), canais: wrap(canais), habitos: wrap(habitos), agenda: wrap(agenda), asana: wrap(asana), todoist: wrap(todoist), gmail: wrap(gmail),
+  beeper: wrap(beeper), projects: PROJ, state, at: new Date().toISOString(), today: hoje, weekStart: seg});
+
+const respostas = new Map();
+const RESP = 'Feito. Aqui o agente responderia de verdade; nesta demonstração a resposta é fixa.';
+const detail = {
+  thread: ({id}) => { const m = [...gmail.inbox.colegio, ...gmail.inbox.andre].find(x => x.threadId === id) || {};
+    return {messages: [{headers: {from: m.from, to: 'voce@empresa.com', date: new Date(m.date || Date.now()).toUTCString(), subject: m.subject},
+      snippet: m.snippet, body: `${m.snippet}\n\nAbraço,\n${String(m.from || '').replace(/"|<.*>/g, '').trim()}`}]}; },
+  event: ({id}) => { const e = agenda.find(x => x.id === id) || {}; return {summary: e.title, htmlLink: e.link, description: 'Evento de demonstração.',
+    attendees: e.attendees ? [{email: 'ana@empresa.com', displayName: 'Ana Souza', responseStatus: 'accepted'}, {email: 'carlos@empresa.com', displayName: 'Carlos Lima', responseStatus: 'tentative'}, {email: 'voce@empresa.com', self: true, responseStatus: e.response || 'accepted'}] : []}; },
+  asana: ({id}) => { const t = asana.find(x => x.id === id) || {}; return {...t, notes: 'Tarefa de demonstração: aqui aparecem as notas do Asana.', assignee: 'Você', followers: ['Ana Souza'], tags: ['prioridade'],
+    projects: [{name: t.project, section: 'Esta semana'}], fields: [{name: 'Status', value: 'Em andamento'}], deps: [], blocks: [],
+    subtasks: Array.from({length: t.subtasks || 0}, (_, i) => ({id: id + 's' + i, title: `Etapa ${i + 1}`, done: i === 0, due: null})),
+    comments: [{id: 'k1', author: 'Ana Souza', at: minAtras(200), text: 'Deixei os arquivos na pasta do projeto.'}], history: [], files: []}; },
+  todoist: ({id}) => { const t = todoist.find(x => x.id === id) || {}; return {...t, due: t.due && {date: t.due, string: t.dueString, is_recurring: t.recurring}, comments: []}; },
+  chat: ({id}) => { const c = beeper.find(x => x.id === id) || {title: ''}; const p = c.preview?.sender || c.title;
+    return {people: [{id: 'u1', name: p}], msgs: [
+      {id: 'x1', sender: p, senderId: 'u1', mine: false, text: 'Oi! Tudo certo para hoje?', type: 'TEXT', time: minAtras(30), key: '1', reply: null, att: []},
+      {id: 'x2', sender: 'Você', senderId: 'me', mine: true, text: 'Tudo certo, confirmado 👍', type: 'TEXT', time: minAtras(25), key: '2', reply: null, att: []},
+      {id: 'x3', sender: p, senderId: 'u1', mine: false, text: c.preview?.text || '', type: 'TEXT', time: c.last, key: '3', reply: null, att: []}]}; },
+  agente: ({id}) => { const r = respostas.get(id); return !r || Date.now() - r < 2500 ? {status: 'running', answer: null, error: null} : {status: 'completed', answer: RESP, error: null}; },
+  search: ({q}) => { const low = String(q || '').toLowerCase(), has = s => String(s || '').toLowerCase().includes(low);
+    return {asana: wrap(asana.filter(t => has(t.title))), todoist: wrap(todoist.filter(t => has(t.title))), agenda: wrap(agenda.filter(e => has(e.title))),
+      gmail: wrap({accounts: gmail.accounts, inbox: {colegio: gmail.inbox.colegio.filter(m => has(m.subject)), andre: gmail.inbox.andre.filter(m => has(m.subject))}}), beeper: wrap([])}; },
+};
+
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:";
+const send = (res, status, body, type = 'application/json; charset=utf-8') => {
+  res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP});
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+};
+const body = req => new Promise(ok => { let s = ''; req.on('data', c => s += c); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch { ok({}); } }); });
+
+http.createServer(async (req, res) => {
+  // /c/<chave>/… é o endereço do cartão do chat; na demonstração qualquer chave serve.
+  const url = new URL(req.url.replace(/^\/c\/[^/]+/, '') || '/', 'http://x'), p = Object.fromEntries(url.searchParams), path = url.pathname.replace(/^\/api\//, '');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (url.pathname === '/') return send(res, 200, PAGE, 'text/html; charset=utf-8');
+  if (!url.pathname.startsWith('/api/')) return send(res, 404, {error: 'not found'});
+  if (req.method === 'POST') {
+    const b = await body(req);
+    if (path === 'state/set') { if (b.value === null) delete state[b.key]; else state[b.key] = b.value; return send(res, 200, {ok: true, result: state[b.key] ?? null}); }
+    if (path === 'agente/enviar' || path === 'canal/enviar') { const id = randomUUID(); respostas.set(id, Date.now()); return send(res, 200, {ok: true, result: {id, status: 'queued', position: 1}}); }
+    return send(res, 200, {ok: true, result: {}});
+  }
+  if (path === 'agavatar') { const f = FIG[String(p.id).replace('demo-', '')]; return f ? send(res, 200, f.svg, 'image/svg+xml') : send(res, 404, {error: 'figura'}); }
+  if (path.startsWith('detail/') && detail[path.slice(7)]) return send(res, 200, detail[path.slice(7)](p));
+  const r = {all, agenda: () => agenda, asana: () => asana, todoist: () => todoist, gmail: () => gmail, beeper: () => beeper, state: () => state, projects: () => PROJ,
+    agentes: () => AG, canais: () => canais, habitos: () => habitos, automacoes: () => automacoes, resumo: () => ({emails: 4, mensagens: 3, tarefas: 9, agenda: 5, habitos: {feitos: 2, total: 5}})}[path];
+  return r ? send(res, 200, r()) : send(res, 404, {error: 'demo'});
+}).listen(PORT, '127.0.0.1', () => console.log(`Personal OS (demonstração) em http://127.0.0.1:${PORT}/`));

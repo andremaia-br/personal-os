@@ -970,7 +970,7 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const trunc=(s,n=48)=>{s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s};
 const cleanMention=s=>String(s||'').replace(/@[^\s:]+:beeper\.local/g,'@contato').replace(/&(amp|lt|gt|quot|#39);/g,(m,k)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"})[k]);
 const cleanWho=s=>/^@?[^\s:]+:beeper\.local$/.test(String(s||''))?'Contato':String(s||'');
-const ACC={colegio:'Colégio',andre:'Pessoal'};
+const ACC={colegio:'Trabalho',andre:'Pessoal'};
 const hue=s=>{let x=0;for(const c of String(s))x=(x*31+c.charCodeAt(0))>>>0;return x%360};
 const isMobile=()=>matchMedia('(max-width:760px)').matches;
 const isNarrow=()=>matchMedia('(max-width:1180px)').matches;
@@ -1716,7 +1716,7 @@ async function openThread(t){
   D.compose=compose;
 }
 function openCompose({to='',subject='',body='',account}={}){
-  const accs=Object.entries(S.d.gmail?.accounts||{colegio:{label:'Colégio'},andre:{label:'Pessoal'}});
+  const accs=Object.entries(S.d.gmail?.accounts||{colegio:{label:'Trabalho'},andre:{label:'Pessoal'}});
   const acc=h('select',{'aria-label':'Enviar de'},accs.map(([k,a])=>h('option',{value:k,selected:k===(account||(P.mtab==='andre'?'andre':'colegio'))},(ACC[k]||k)+(a.email?' · '+a.email:''))));
   const toIn=h('input',{value:to,placeholder:'nome@exemplo.com, outro@exemplo.com',type:'text'}),cc=h('input',{placeholder:'Opcional'}),sj=h('input',{value:subject}),ta=h('textarea',{rows:10},body);ta.value=body;
   const send=h('button',{cls:'primary'},ico('send'),'Enviar'),draft=h('button',{},'Salvar rascunho');
