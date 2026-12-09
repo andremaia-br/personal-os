@@ -113,9 +113,16 @@ node demo.mjs        # http://127.0.0.1:8090/
 
 A demonstração serve o mesmo `index.html` com dados inventados, que se ajustam ao dia de hoje. As ações respondem "ok" sem gravar nada, e os pedidos a agentes recebem uma resposta fixa depois de alguns segundos.
 
+## Adapte para as suas ferramentas
+
+Não usa Gmail, Asana ou Beeper? Cada coluna é uma função no servidor que entrega um formato simples, e dá para trocar a ferramenta por trás sem mexer na página: Outlook no lugar do Gmail, Linear ou Notion no lugar do Asana, qualquer servidor MCP, ou outro sistema de agentes no lugar do OpenBot.
+
+- **[Guia de adaptação](docs/ADAPTAR.md):** formato de cada coluna, receitas com MCP, API e programas locais, como criar uma coluna nova e como ligar outros agentes.
+- **`conectores/mcp.mjs`:** cliente MCP mínimo. `node conectores/mcp.mjs URL TOKEN` lista as ferramentas de qualquer servidor MCP por HTTP.
+
 ## Como rodar com as suas contas
 
-Requisitos: Node 22 ou mais novo (usa `node:sqlite`), mais as integrações que você quiser usar.
+Requisitos: Node 22 ou mais novo (usa `node:sqlite`), mais as integrações que você quiser usar. O que ficar sem configurar mostra o erro só na própria coluna.
 
 | Integração | O que precisa |
 |---|---|
@@ -144,6 +151,8 @@ Para o cartão do chat, rode `node cartao.mjs` e mostre o HTML que ele imprime n
 | `server.mjs` | API (`/api/...`), integrações, cache e entrega da página |
 | `index.html` | a página inteira: estilo, esqueleto e scripts num arquivo só |
 | `demo.mjs` e `demo/` | demonstração com dados inventados e as figuras dos agentes |
+| `conectores/mcp.mjs` | cliente MCP por HTTP, para ligar outras ferramentas |
+| `docs/ADAPTAR.md` | guia para adaptar o painel às suas ferramentas |
 | `auth.mjs` | login do endereço público (senha + TOTP) e chave do cartão |
 | `cartao.mjs` | cartão do chat do OpenBot (`node cartao.mjs`, `novo`, `desligar`) |
 | `avatares.mjs` | desenha as figuras dos agentes com o código do próprio OpenBot |

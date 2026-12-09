@@ -16,8 +16,10 @@ const TZ = process.env.POS_TZ || 'America/Sao_Paulo', OFFSET = process.env.POS_O
 // Contas Google: chave → rótulo e e-mail. Ex.: POS_ACCOUNTS='{"colegio":{"label":"Trabalho","email":"voce@empresa.com"},"andre":{"label":"Pessoal","email":"voce@gmail.com"}}'
 const ACCOUNTS = JSON.parse(process.env.POS_ACCOUNTS || '{"colegio":{"label":"Trabalho","email":""},"andre":{"label":"Pessoal","email":""}}');
 
-const GOOGLE_TOKEN = JSON.parse(readFileSync(process.env.GOOGLE_KEYS_FILE, 'utf8'))[process.env.GOOGLE_PROFILE || 'total'].token;
-const TODOIST_TOKEN = readFileSync(process.env.TODOIST_TOKEN_FILE, 'utf8').trim();
+// Sem o arquivo, o servidor sobe igual: só aquela coluna mostra o erro.
+const ler = (f, fn) => { try { return fn(readFileSync(f, 'utf8')); } catch { return ''; } };
+const GOOGLE_TOKEN = ler(process.env.GOOGLE_KEYS_FILE, s => JSON.parse(s)[process.env.GOOGLE_PROFILE || 'total'].token);
+const TODOIST_TOKEN = ler(process.env.TODOIST_TOKEN_FILE, s => s.trim());
 const ASANA_TOKEN = process.env.ASANA_ACCESS_TOKEN;
 const INDEX = process.env.POS_INDEX || new URL('./index.html', import.meta.url);
 const STATE = process.env.POS_STATE || new URL('./state.json', import.meta.url).pathname;
