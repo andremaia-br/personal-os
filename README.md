@@ -126,6 +126,21 @@ O que move o Personal OS é um padrão: **qualquer fonte vira uma coluna, e qual
 
 ---
 
+## Estilo visual
+
+O estilo inteiro está no próprio `index.html`, sem framework, fonte da web nem biblioteca de ícones.
+
+- **Vidro claro:** caixas translúcidas, com desfoque, sobre um fundo de gradientes suaves em azul, lilás e verde. Se o sistema pede menos transparência, as caixas ficam sólidas.
+- **Uma cor por coluna:** Agenda azul, Asana rosa, Todoist laranja, E-mail âmbar e Mensagens verde. A cor aparece como um tom no topo da caixa, na lombada quando a coluna está recolhida e, no celular, no fundo da tela, no botão + e na aba ativa.
+- **Tema claro e escuro**, com as mesmas variáveis de cor.
+- **Fonte do sistema:** SF Pro no Mac, Segoe UI no Windows. O texto cresce com a tela, de 14 a 22 px, para continuar legível em 4K.
+- **Cada coluna se ajusta à própria largura**, não só à da tela. Numa coluna estreita, por exemplo, os botões de um convite descem para baixo do título.
+- **Sem animações** quando o sistema pede menos movimento.
+
+Para mudar as cores, edite as variáveis no começo do `<style>` (`:root` para o claro e `[data-theme=dark]` para o escuro). A cor de cada coluna fica em `.panel[data-p=agenda]{--c:…}` e nas linhas vizinhas.
+
+---
+
 ## Experimente sem nenhuma conta
 
 ```sh

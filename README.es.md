@@ -126,6 +126,21 @@ Lo que mueve a Personal OS es un patrón: **cualquier fuente se vuelve una colum
 
 ---
 
+## Estilo visual
+
+Todo el estilo está en el propio `index.html`, sin framework, fuentes web ni biblioteca de iconos.
+
+- **Vidrio claro:** tarjetas translúcidas, con desenfoque, sobre un fondo de degradados suaves en azul, lila y verde. Si el sistema pide menos transparencia, las tarjetas se vuelven sólidas.
+- **Un color por columna:** Agenda azul, Asana rosa, Todoist naranja, Correo ámbar y Mensajes verde. El color aparece como un tono en la parte superior de la tarjeta, en el lomo cuando la columna está plegada y, en el móvil, en el fondo de la pantalla, el botón + y la pestaña activa.
+- **Tema claro y oscuro**, con las mismas variables de color.
+- **Fuente del sistema:** SF Pro en Mac, Segoe UI en Windows. El texto crece con la pantalla, de 14 a 22 px, para seguir legible en 4K.
+- **Cada columna se adapta a su propio ancho**, no solo al de la pantalla. En una columna estrecha, por ejemplo, los botones de una invitación bajan debajo del título.
+- **Sin animaciones** cuando el sistema pide menos movimiento.
+
+Para cambiar los colores, edita las variables al principio de `<style>` (`:root` para el claro y `[data-theme=dark]` para el oscuro). El color de cada columna está en `.panel[data-p=agenda]{--c:…}` y en las líneas de al lado.
+
+---
+
 ## Pruébalo sin ninguna cuenta
 
 ```sh

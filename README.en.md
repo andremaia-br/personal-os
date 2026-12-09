@@ -126,6 +126,21 @@ What drives Personal OS is a pattern: **any source becomes a column, and any ite
 
 ---
 
+## Visual style
+
+All of the styling lives in `index.html` itself, with no framework, web fonts or icon library.
+
+- **Light glass:** translucent, blurred cards over a soft gradient background in blue, lilac and green. When the system asks for reduced transparency, the cards turn solid.
+- **One color per column:** Calendar blue, Asana pink, Todoist orange, Email amber and Messages green. The color shows as a tint at the top of the card, on the spine when the column is collapsed and, on the phone, in the screen background, the + button and the active tab.
+- **Light and dark themes**, built on the same color variables.
+- **System font:** SF Pro on Mac, Segoe UI on Windows. Text scales with the screen, from 14 to 22 px, so it stays readable on 4K.
+- **Each column adapts to its own width**, not only to the screen's. In a narrow column, for example, an invite's buttons move below its title.
+- **No animations** when the system asks for reduced motion.
+
+To change the colors, edit the variables at the top of `<style>` (`:root` for light and `[data-theme=dark]` for dark). Each column's color is in `.panel[data-p=agenda]{--c:…}` and the lines next to it.
+
+---
+
 ## Try it without any account
 
 ```sh
