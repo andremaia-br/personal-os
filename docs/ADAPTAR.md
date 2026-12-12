@@ -51,6 +51,33 @@ Copie `exemplo.env` para `.env` e preencha só o que for usar. Uma fonte sem con
 
 - **Colunas que você não usa:** recolha-as no painel (viram lombada) ou tire a chave de `SRC` no `index.html`.
 
+### Snapshot de rotinas de um coletor externo
+
+`GET /api/automacoes` lê `POS_ROTINAS` como JSON e devolve o conteúdo inteiro em `rotinas.data`. Um coletor escrito para outro sistema operacional ou orquestrador pode produzir esse snapshot sem chamar o OpenBot. Defina `POS_ROTINAS` no `.env` para apontar ao arquivo gerado; inicie o servidor carregando o `.env` como no comando de execução do README (`set -a; . ./.env; set +a; node server.mjs`). Node não carrega `.env` automaticamente ao executar `node server.mjs`.
+
+```json
+{
+  "coletadoEm": "2030-02-03T10:00:00.000Z",
+  "agentes": [{"id": "agent-demo-1", "nome": "Agente exemplo"}],
+  "rotinas": [{
+    "id": "routine-demo-1",
+    "nome": "Rotina ilustrativa",
+    "agenteId": "agent-demo-1",
+    "agente": "Agente exemplo",
+    "ativa": true,
+    "tipo": "schedule",
+    "fuso": "UTC",
+    "agenda": {"kind": "daily", "time": "09:00"},
+    "proxima": "2030-02-04T09:00:00.000Z",
+    "ultima": {"em": "2030-02-03T09:00:00.000Z", "status": "succeeded", "motivo": null}
+  }]
+}
+```
+
+Para a lista e os filtros da página, cada rotina precisa de `id`, `nome`, `agenteId`, `agente` e `ativa`. `tipo` pode ser `webhook`; os demais tipos aparecem como rotina por horário. Para mostrar agenda, use `agenda.kind` (`daily`, `weekdays`, `weekly`, `monthly`, `once`, `custom`, `hourly` ou `advanced`) e os campos usados por esse tipo: `time`, `weekday`, `day`, `date`, `expression`, `dias` e `months`. `fuso` e `proxima` são opcionais. Para o estado de execução, `ultima.em` e `ultima.status` alimentam a indicação de última execução; `ultima.motivo` aparece quando o status indica falha. A UI considera `succeeded`, `success`, `running`, `no_update` e `skipped` como estados sem falha; outros valores preenchidos aparecem como falha. `agentes` é opcional e só lista os agentes sem rotina, com `id` e `nome`.
+
+O backend devolve todo o JSON do arquivo sem filtrar campos. Grave nele apenas metadados permitidos para exibição: não inclua argumentos, comandos, instruções, payloads, URLs, cabeçalhos, tokens, dados pessoais nem configurações privadas. Essa integração é somente de leitura; a listagem de agentes e as ações de escrita continuam usando o OpenBot como antes.
+
 ---
 
 ## 2. Trocar a ferramenta de uma coluna

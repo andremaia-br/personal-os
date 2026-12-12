@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {openbotPaths} from './openbot-paths.mjs';
 
 test('usa diretórios padrão de dados por plataforma', () => {
-  assert.deepEqual(openbotPaths({platform: 'darwin', home: '/home/demo'}), {
+  assert.deepEqual(openbotPaths({platform: 'darwin', home: '/home/demo', env: {}}), {
     dataDir: '/home/demo/Library/Application Support/OpenBot',
     asar: '/Applications/OpenBot.app/Contents/Resources/app.asar',
   });
