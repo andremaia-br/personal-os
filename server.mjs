@@ -8,6 +8,7 @@ import {isIP} from 'node:net';
 import {randomUUID, createHash} from 'node:crypto';
 import * as auth from './auth.mjs';
 import {abrir as abrirBanco} from './banco.mjs';
+import {openbotPaths} from './openbot-paths.mjs';
 
 const run = promisify(execFile);
 const HOST = process.env.POS_HOST || '127.0.0.1';
@@ -204,7 +205,8 @@ const forget = source => { for (const k of cache.keys()) if (k.startsWith(source
 const age = source => Math.max(0, ...[...cache].filter(([k]) => k.startsWith(source + '|')).map(([, v]) => v.at ? Math.round((Date.now() - v.at) / 1000) : 0));
 
 // Agentes do OpenBot pela API local de automação (só os que aceitam scripts locais respondem).
-const AUTO = (process.env.OPENBOT_DIR || process.env.HOME + '/.config/OpenBot') + '/automation';
+const {dataDir: OPENBOT_DIR, asar: OPENBOT_ASAR} = openbotPaths();
+const AUTO = OPENBOT_DIR + '/automation';
 async function openbot(path, opts = {}) {
   const headers = Object.fromEntries(readFileSync(AUTO + '/headers', 'utf8').split('\n').filter(l => l.includes(':')).map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
   const r = await fetch(readFileSync(AUTO + '/url', 'utf8').trim() + path, {...opts, headers: {...headers, 'Content-Type': 'application/json'}, signal: AbortSignal.timeout(15000)});
@@ -218,7 +220,7 @@ let AV = {}, avMtime = 0, avRodando = false;
 const avLer = () => { try { const m = statSync(AVF).mtimeMs; if (m !== avMtime) { AV = JSON.parse(readFileSync(AVF, 'utf8')); avMtime = m; } } catch {} return AV; };
 const avVer = k => createHash('sha1').update(k).digest('hex').slice(0, 10);
 function avAtualizar(lista) {
-  let app = ''; try { const st = statSync((process.env.OPENBOT_ASAR || '/opt/OpenBot/app/resources/app.asar')); app = `${st.size}-${Math.round(st.mtimeMs)}`; } catch { return; }
+  let app = ''; try { const st = statSync(OPENBOT_ASAR); app = `${st.size}-${Math.round(st.mtimeMs)}`; } catch { return; }
   if (avRodando || lista.every(a => AV[a.id]?.k === `${app}|${a.seed}|${a.hue}`)) return;
   avRodando = true;
   const p = spawn(process.execPath, [new URL('./avatares.mjs', import.meta.url).pathname, AVF], {stdio: 'ignore'});
@@ -229,7 +231,7 @@ async function agentes() {
   const liberados = new Set((await openbot('/v1/agents')).map(a => a.id));
   try {
     const {DatabaseSync} = await import('node:sqlite');
-    const db = new DatabaseSync((process.env.OPENBOT_DIR || process.env.HOME + '/.config/OpenBot') + '/openbot.db', {readOnly: true});
+    const db = new DatabaseSync(OPENBOT_DIR + '/openbot.db', {readOnly: true});
     try {
       const lista = db.prepare('select agent_json from projection_agents order by sort_order desc').all().map(r => JSON.parse(r.agent_json));
       avLer(); avAtualizar(lista.map(a => ({id: a.id, seed: a.avatarSeed || a.id, hue: a.avatarHue ?? null})));
@@ -243,7 +245,7 @@ async function agentes() {
 // Canais do OpenBot (só leitura). Não há API local de canais: o pedido vai a um agente liberado, que o posta no canal.
 function canais() {
   return import('node:sqlite').then(({DatabaseSync}) => {
-    const db = new DatabaseSync((process.env.OPENBOT_DIR || process.env.HOME + '/.config/OpenBot') + '/openbot.db', {readOnly: true});
+    const db = new DatabaseSync(OPENBOT_DIR + '/openbot.db', {readOnly: true});
     try { return db.prepare('select channel_json from projection_channels').all().map(r => JSON.parse(r.channel_json)).filter(c => !c.archived && !c.deletedAt)
       .map(c => ({id: c.id, name: c.name, title: c.title || '', lead: c.leadAgentId, members: (c.members || []).length})); } finally { db.close(); }
   });

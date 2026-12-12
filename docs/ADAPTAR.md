@@ -42,6 +42,7 @@ Copie `exemplo.env` para `.env` e preencha só o que for usar. Uma fonte sem con
 
 - **Contas:** `POS_ACCOUNTS` diz quais contas Google aparecem e com que rótulo. As chaves (`colegio`, `andre`) são o que vai para o servidor MCP como `account`.
 - **Fuso:** `POS_TZ` e `POS_OFFSET`.
+- **OpenBot em outra plataforma ou pasta:** `OPENBOT_DIR` aponta para a pasta de dados (com `openbot.db` e `automation/`) e `OPENBOT_ASAR` para `app.asar`. São opcionais: os padrões acompanham macOS, Windows e Linux. No Windows também são respeitados `APPDATA` e `LOCALAPPDATA`; no Linux, `XDG_CONFIG_HOME`. Configure esses caminhos no `.env` quando a instalação estiver em outro local.
 - **Agentes padrão de cada coluna:** no `index.html`, procure `const AG_DEF=` e troque pelos nomes dos seus agentes:
 
   ```js
