@@ -1,25 +1,29 @@
 #!/usr/bin/env node
 // Cartão do Personal OS para o chat do OpenBot (openbot.html_render).
-//   node cartao.mjs            imprime o HTML do cartão (cria a chave se faltar)
+//   node cartao.mjs            imprime o HTML do cartão (válido por uma hora)
 //   node cartao.mjs novo       troca a chave: os cartões antigos param de abrir
 //   node cartao.mjs desligar   apaga a chave: nenhum cartão abre
 // A chave vai só no HTML do cartão. Não a escreva em texto, log ou fora do OpenBot.
-import {readFileSync, writeFileSync, renameSync, rmSync} from 'node:fs';
-import {randomBytes} from 'node:crypto';
+import {cardTicket, disableCard, rotateCardKey} from './card-access.mjs';
 
-const FILE = process.env.POS_CARD || new URL('./cartao.key', import.meta.url).pathname;
-const BASE = process.env.POS_CARD_URL || 'https://painel.exemplo.com/c/';
+const BASE = process.env.POS_CARD_URL;
 const cmd = process.argv[2] || '';
 
-const novaChave = () => { const k = randomBytes(32).toString('base64url'); writeFileSync(FILE + '.tmp', k, {mode: 0o600}); renameSync(FILE + '.tmp', FILE); return k; };
-const chave = () => { try { const k = readFileSync(FILE, 'utf8').trim(); if (k.length >= 32) return k; } catch {} return novaChave(); };
-
-if (cmd === 'desligar') { rmSync(FILE, {force: true}); console.error('cartão desligado: nenhum cartão abre o painel'); process.exit(0); }
-if (cmd === 'novo') { novaChave(); console.error('chave trocada: os cartões antigos param de abrir'); process.exit(0); }
+if (cmd === 'desligar') { disableCard(); console.error('cartão desligado: nenhum cartão abre o painel'); process.exit(0); }
+if (cmd === 'novo') { rotateCardKey(); console.error('chave trocada: os cartões antigos param de abrir'); process.exit(0); }
 if (cmd) { console.error('uso: node cartao.mjs [novo|desligar]'); process.exit(2); }
 
-const base = BASE + chave() + '/';
-process.stdout.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Personal OS</title>
+let base;
+try {
+  if (!BASE) throw new Error('Defina POS_CARD_URL com o endereço HTTPS do cartão.');
+  const url = new URL(BASE);
+  if (url.protocol !== 'https:' || url.pathname !== '/c/' || url.search || url.hash || url.username || url.password) {
+    throw new Error('POS_CARD_URL deve ser um endereço HTTPS terminado em /c/.');
+  }
+  base = new URL(cardTicket() + '/', url).href;
+}
+catch (e) { console.error(e.message); process.exit(1); }
+process.stdout.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Personal OS</title>
 <style>
 html,body{margin:0;background:none}
 #pc{--bg:#0f1116;--fg:#eef0f4;--mut:#959cab;--line:#272b35;position:relative;display:block;width:100%;height:80px;box-sizing:border-box;border-radius:14px;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -43,13 +47,13 @@ iframe{flex:1;display:block;width:100%;border:0;background:#eef2fa}
 <script>
 (function(){
 var B=${JSON.stringify(base)},pc=document.getElementById('pc'),vista=pc.querySelector('.vista'),sub=document.getElementById('sub');
-fetch(B+'api/resumo',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){var p=[];
+fetch(B+'api/resumo',{cache:'no-store'}).then(function(r){if(r.status===404){sub.textContent='Este cartão expirou. Abra um novo cartão.';return null}if(!r.ok)throw 0;return r.json()}).then(function(d){if(!d)return;var p=[];
  if(d.emails!=null)p.push(d.emails+' e-mails novos');if(d.mensagens!=null)p.push(d.mensagens+' conversas');if(d.tarefas!=null)p.push(d.tarefas+' tarefas hoje');if(d.agenda!=null)p.push(d.agenda+' eventos');
  if(p.length)sub.textContent=p.join(' · ')}).catch(function(){sub.textContent='Sem conexão com o painel agora'});
 // No chat fica só a barra. No painel lateral ou em tela cheia (a moldura não segue a altura do cartão) o painel ocupa tudo.
 var modo='inline',h;
 addEventListener('message',function(e){var p=e.data&&e.data.params;if(p&&typeof p.displayMode==='string'){modo=p.displayMode;ver()}});
-function carregar(){if(!vista.querySelector('iframe')){var f=document.createElement('iframe');f.title='Personal OS';f.src=B;vista.appendChild(f)}}
+function carregar(){if(!vista.querySelector('iframe')){var f=document.createElement('iframe');f.title='Personal OS';f.referrerPolicy='no-referrer';f.src=B;vista.appendChild(f)}}
 function alturaAberta(){return Math.max(560,Math.min(1200,(screen.availHeight||900)-200))}
 function esperado(){return pc.classList.contains('aberto')?alturaAberta():80}
 function ver(){var s=modo==='fullscreen'||innerHeight>esperado()+40;pc.classList.toggle('solto',s);clearTimeout(h);if(s)h=setTimeout(function(){if(pc.classList.contains('solto'))carregar()},350)}
