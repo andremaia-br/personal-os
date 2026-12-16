@@ -40,7 +40,7 @@ node demo.mjs   # http://127.0.0.1:8090/
 
 Copia `exemplo.env` a `.env` y completa solo lo que vayas a usar. Una fuente sin configurar muestra el error en su propia columna, y el resto del panel funciona.
 
-- **Cuentas:** `POS_ACCOUNTS` indica qué cuentas de Google aparecen y con qué etiqueta. Las claves (`colegio`, `andre`) son lo que se envía al servidor MCP como `account`.
+- **Cuentas:** `POS_ACCOUNTS` indica qué cuentas de Google aparecen y con qué etiqueta. Las claves (`trabalho`, `pessoal`) son lo que se envía al servidor MCP como `account`.
 - **Zona horaria:** `POS_TZ` y `POS_OFFSET`.
 - **Agentes predeterminados de cada columna:** en `index.html`, busca `const AG_DEF=` y cambia los nombres por los de tus agentes:
 

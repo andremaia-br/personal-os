@@ -5,15 +5,19 @@ import {spawn, execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync, renameSync, existsSync, statSync, readdirSync, rmSync, mkdirSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
+import {homedir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {openbotPaths} from './openbot-paths.mjs';
 
-const OUT = process.argv[2] || new URL('./avatares.json', import.meta.url).pathname;
-const {dataDir: OPENBOT_DIR, asar: ASAR} = openbotPaths();
-const CACHE = process.env.HOME + '/.cache/pos-openbot-renderer';
-const CHROME = (process.env.CHROME || 'chromium');
+const OUT = process.argv[2] || fileURLToPath(new URL('./avatares.json', import.meta.url));
+const {dataDir: OPENBOT_DIR, asar: defaultAsar} = openbotPaths();
+const ASAR = process.env.POS_OPENBOT_ASAR || defaultAsar;
+const CACHE = process.env.POS_RENDER_CACHE || join(homedir(), '.cache', 'pos-openbot-renderer');
+const CHROME = process.env.POS_CHROME || process.env.CHROME || 'chromium';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const db = new DatabaseSync(OPENBOT_DIR + '/openbot.db', {readOnly: true});
+const db = new DatabaseSync(process.env.POS_OPENBOT_DB || join(OPENBOT_DIR, 'openbot.db'), {readOnly: true});
 const agentes = db.prepare('select agent_json from projection_agents').all().map(r => JSON.parse(r.agent_json))
   .map(a => ({id: a.id, seed: a.avatarSeed || a.id, hue: a.avatarHue ?? null}));
 db.close();

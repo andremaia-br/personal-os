@@ -40,7 +40,7 @@ node demo.mjs   # http://127.0.0.1:8090/
 
 Copy `exemplo.env` to `.env` and fill in only what you will use. A source without configuration shows an error in its own column, and the rest of the panel keeps working.
 
-- **Accounts:** `POS_ACCOUNTS` says which Google accounts appear and with which label. The keys (`colegio`, `andre`) are what goes to the MCP server as `account`.
+- **Accounts:** `POS_ACCOUNTS` says which Google accounts appear and with which label. The keys (`trabalho`, `pessoal`) are what goes to the MCP server as `account`.
 - **Time zone:** `POS_TZ` and `POS_OFFSET`.
 - **Default agents per column:** in `index.html`, look for `const AG_DEF=` and replace the names with your agents' names:
 

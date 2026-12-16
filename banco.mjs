@@ -12,14 +12,15 @@ const agora = () => new Date().toISOString();
 // O que cada ação faz, em palavras, e qual ação a desfaz (só as de inverso exato).
 const ROTULO = {
   'asana/complete': 'Concluiu', 'asana/reopen': 'Reabriu', 'asana/postpone': 'Adiou', 'asana/update': 'Editou', 'asana/create': 'Criou',
-  'asana/comment': 'Comentou em', 'asana/subtask': 'Marcou subtarefa', 'asana/newsub': 'Criou subtarefa em', 'asana/attach': 'Anexou em',
+  'asana/comment': 'Comentou em', 'asana/comment-edit': 'Editou comentário em', 'asana/subtask': 'Marcou subtarefa', 'asana/newsub': 'Criou subtarefa em', 'asana/attach': 'Anexou em',
+  'asana/comment-delete': 'Apagou comentário em',
   'asana/file': 'Anexou arquivo em', 'asana/notas': 'Editou as notas de', 'asana/secao': 'Mudou a seção de', 'asana/responsavel': 'Trocou o responsável de',
   'todoist/complete': 'Concluiu', 'todoist/reopen': 'Reabriu', 'todoist/postpone': 'Adiou', 'todoist/update': 'Editou', 'todoist/move': 'Moveu',
   'todoist/add': 'Criou', 'todoist/create': 'Criou', 'todoist/comment': 'Comentou em',
   'agenda/respond': 'Respondeu o convite', 'agenda/create': 'Criou o evento', 'agenda/update': 'Editou o evento', 'agenda/delete': 'Apagou o evento',
   'gmail/archive': 'Arquivou', 'gmail/unarchive': 'Voltou para a caixa', 'gmail/star': 'Marcou com estrela', 'gmail/unstar': 'Tirou a estrela de',
   'gmail/trash': 'Apagou', 'gmail/untrash': 'Recuperou', 'gmail/reply': 'Respondeu', 'gmail/draft': 'Salvou rascunho', 'gmail/send': 'Enviou o e-mail',
-  'beeper/send': 'Mandou mensagem em', 'beeper/file': 'Mandou arquivo em', 'beeper/react': 'Reagiu em', 'beeper/archive': 'Arquivou a conversa',
+  'beeper/send': 'Mandou mensagem em', 'beeper/edit': 'Editou mensagem em', 'beeper/file': 'Mandou arquivo em', 'beeper/react': 'Reagiu em', 'beeper/archive': 'Arquivou a conversa',
   'beeper/unarchive': 'Desarquivou a conversa', 'beeper/pin': 'Fixou a conversa', 'beeper/unpin': 'Desafixou a conversa', 'beeper/mute': 'Silenciou', 'beeper/remind': 'Marcou lembrete em', 'beeper/unremind': 'Tirou o lembrete de', 'beeper/forward': 'Encaminhou para',
   'beeper/unmute': 'Tirou o silêncio de', 'habito/status': 'Hábito', 'habito/log': 'Registrou o hábito', 'agente/enviar': 'Pediu a', 'canal/enviar': 'Pediu ao canal',
   'diario/desfazer': 'Desfez',
@@ -79,6 +80,8 @@ export function abrir(arquivo) {
     desligar: db.prepare('delete from vinculos where (a = ? and b = ?) or (a = ? and b = ?)'),
     rel: db.prepare(`select v.tipo, v.quando as ligado, i.chave, i.fonte, i.titulo, i.quando, i.feito, i.dados from vinculos v
       join itens i on i.chave = case when v.a = ? then v.b else v.a end where v.a = ? or v.b = ? order by v.quando desc limit 30`),
+    reserva: db.prepare(`select i.fonte, i.dados from vinculos v join itens i on i.chave = v.a
+      where v.b = ? and v.tipo = 'reserva' and i.fonte in ('asana', 'todoist') order by v.quando desc limit 1`),
     reg: db.prepare('insert into diario(quando, acao, chave, titulo, detalhe, desfazer) values (?, ?, ?, ?, ?, ?)'),
     dia: db.prepare(`select d.id, d.quando, d.acao, d.chave, d.titulo, d.detalhe, d.desfazer is not null as pode, d.desfeito, i.fonte, i.dados
       from diario d left join itens i on i.chave = d.chave where d.quando >= ? order by d.id desc limit 300`),
@@ -130,6 +133,10 @@ export function abrir(arquivo) {
     ligar(a, b, tipo) { if (a && b && a !== b) st.ligar.run(a, b, String(tipo || 'ligado').slice(0, 20), agora()); },
     desligar(a, b) { st.desligar.run(a, b, b, a); },
     relacionados: chave => st.rel.all(chave, chave, chave).map(r => ({...r, dados: r.dados ? JSON.parse(r.dados) : null})),
+    origemReserva(chave) {
+      const r = st.reserva.get(chave);
+      return r?.dados ? {fonte: r.fonte, dados: JSON.parse(r.dados)} : null;
+    },
 
     // Diário: o que você fez pelo painel (sem o conteúdo de mensagens e e-mails).
     registrar(acao, corpo = {}, titulo = '') {
@@ -156,8 +163,56 @@ export function abrir(arquivo) {
     marcarDesfeito(id, inv) { st.desfeito.run(Number(id)); st.reg.run(agora(), 'diario/desfazer', inv.chave, inv.titulo, (inv.rotulo || '').toLowerCase(), null); },
 
     // Preferências e estado do painel (antes num arquivo JSON).
+    equipe(prefix) {
+      return Object.fromEntries(st.kvPre.all('eq|'+prefix+'|%').map(r=>[r.chave.split('|')[2], JSON.parse(r.valor)]));
+    },
+    equipeSet(prefix,id,value) {
+      st.kvSet.run('eq|'+prefix+'|'+id,JSON.stringify(value),agora());
+    },
     estado() { return Object.fromEntries(st.kvPre.all('st|%').map(r => [r.chave.slice(3), JSON.parse(r.valor)])); },
     estadoSet(k, v) { if (v === null) st.kvDel.run('st|' + k); else st.kvSet.run('st|' + k, JSON.stringify(v), agora()); },
+    // Um registro por pendência, nota ou estimativa. Nunca substitui as mudanças de outro aparelho.
+    jornada({key, value, before}) {
+      if (!/^(config|(?:wait|note|time|pin|skip|session|snooze|top|model):.{1,350})$/.test(key) || typeof key !== 'string' ||
+          (value !== null && (!value || typeof value !== 'object' || Array.isArray(value)))) throw new Error('Registro inválido.');
+      if (value !== null) {
+        const valid = (s, max) => typeof s === 'string' && s.length <= max;
+        const dia = d => /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d));
+        const hora = t => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
+        const tempo = n => Number.isInteger(n) && n > 0 && n <= 1440;
+        const ok = {
+          config: () => hora(value.start) && hora(value.end) && value.end > value.start && tempo(value.base),
+          wait: () => valid(value.title,220) && valid(value.who,300) && valid(value.ref,330) && dia(value.date) && ['me','them','team'].includes(value.kind),
+          pin: () => dia(value.date), note: () => valid(value.text,6000) && valid(value.title,180),
+          session: () => tempo(value.min) && valid(value.project,2000) && ['asana','todoist'].includes(value.src),
+          snooze: () => dia(value.date) && valid(value.stamp,400) && valid(value.title,300),
+          top: () => valid(value.title,300), model: () => valid(value.text,4000) && valid(value.title,100),
+          time: () => tempo(value.min), skip: () => valid(value.stamp,400)
+        };
+        if (!ok[key.split(':')[0]]() || JSON.stringify(value).length>32000) throw new Error('Valor inválido.');
+      }
+      const book = JSON.parse(st.kvGet.get('st|jornada')?.valor || '{}');
+      if (JSON.stringify(book[key] ?? null) !== JSON.stringify(before ?? null)) throw new Error('Esse item mudou em outra janela. Atualize antes de salvar.');
+      if (value === null) delete book[key];
+      else book[key] = {...value, at: Date.now()};
+      const lim = Date.now() - DIAS * 864e5;
+      for (const [k,v] of Object.entries(book)) if (/^(skip|time|pin|session):/.test(k) && v.at < lim) delete book[k];
+      if (JSON.stringify(book).length > 2000000) throw new Error('Espaço de notas cheio. Exporte e revise as notas antigas.');
+      this.estadoSet('jornada', book);
+      return book;
+    },
+    revisao(desde) {
+      const eventos = db.prepare(`select acao, chave, count(*) n from diario where quando >= ? and desfeito = 0
+        and acao in ('asana/postpone','todoist/postpone','asana/complete','todoist/complete','agente/enviar','canal/enviar','agenda/create','gmail/reply','beeper/send')
+        group by acao, chave`).all(desde);
+      const blocos = db.prepare("select a, b from vinculos where tipo = 'reserva'").all();
+      return {eventos, blocos};
+    },
+    ligarCriado(origem, fonte, id, dados) {
+      const chave = fonte + ':' + id;
+      if (!this.item(chave)) this.indexar(fonte, [{...dados, id}]);
+      this.ligar(origem, chave, fonte === 'agenda' ? 'reserva' : 'origem');
+    },
     estadoVazio: () => !st.kvPre.all('st|%').length,
 
     // Última foto de cada coluna: depois de reiniciar, o painel abre com ela enquanto busca o dado novo.

@@ -2,9 +2,11 @@
 // O cadastro (senha e QR do autenticador) só abre pelo endereço da Tailscale.
 import {scryptSync, randomBytes, timingSafeEqual, createHmac, createHash} from 'node:crypto';
 import {readFileSync, writeFileSync, renameSync} from 'node:fs';
+import {isIP} from 'node:net';
+import {fileURLToPath} from 'node:url';
 
 export const PUBLIC_HOST = process.env.POS_PUBLIC_HOST || '';
-const FILE = process.env.POS_AUTH || new URL('./auth.json', import.meta.url).pathname;
+const FILE = process.env.POS_AUTH || fileURLToPath(new URL('./auth.json', import.meta.url));
 const DAY = 864e5, TTL = 90 * DAY, COOKIE = '__Host-pos';
 const load = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return {}; } };
 const save = d => { writeFileSync(FILE + '.tmp', JSON.stringify(d), {mode: 0o600}); renameSync(FILE + '.tmp', FILE); };
@@ -18,10 +20,26 @@ const unb32 = s => { let bits = ''; for (const c of s) bits += B32.indexOf(c).to
 const hotp = (key, n) => { const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(n)); const h = createHmac('sha1', key).update(c).digest(); return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0'); };
 const totpStep = (secret, code) => { const key = unb32(secret), now = Math.floor(Date.now() / 30e3); for (const d of [0, -1, 1]) if (hotp(key, now + d) === code) return now + d; return null; };
 
-// Tentativas erradas: 5 por endereço travam 15 min; 30 no total em 1 h travam todos os logins por 15 min.
-const fails = new Map(); let allFails = [];
-const locked = ip => { const now = Date.now(); allFails = allFails.filter(t => now - t < 3600e3); const f = fails.get(ip); return (f && f.until > now) || allFails.length >= 30; };
-const fail = ip => { const now = Date.now(), f = fails.get(ip) || {n: 0, until: 0}; f.n++; if (f.n >= 5) { f.until = now + 15 * 60e3; f.n = 0; } fails.set(ip, f); allFails.push(now); };
+const windowIp = 15 * 60e3, windowGlobal = 3600e3, challengeTtl = 120e3;
+const attempts = new Map(), recent = [];
+function attempt(ip, now) {
+  const previous = attempts.get(ip);
+  const entry = previous?.until > now ? previous : {count: 0, until: now + windowIp};
+  attempts.delete(ip);
+  attempts.set(ip, entry);
+  if (attempts.size > 10000) attempts.delete(attempts.keys().next().value);
+  return entry;
+}
+function verifyChallenge(entry, answer, now) {
+  if (!entry.challenge || entry.challenge.exp <= now) {
+    entry.challenge = {id: randomBytes(18).toString('base64url'), exp: now + challengeTtl};
+  }
+  if (typeof answer === 'number' && Number.isSafeInteger(answer) && answer >= 0) {
+    const digest = createHash('sha256').update(`${entry.challenge.id}:${answer}`).digest();
+    if (digest[0] === 0 && digest[1] < 2) { delete entry.challenge; return null; }
+  }
+  return {status: 428, body: {challenge: entry.challenge.id}};
+}
 
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(c => c.length === 2));
 // Público = chegou pelo domínio (o Caddy marca com X-POS-Public). Pela Tailscale segue sem login.
@@ -35,21 +53,35 @@ export function session(req) {
   if (s.exp - now < TTL - DAY) { s.exp = now + TTL; save(d); return {cookie: setCookie(t)}; }
   return {};
 }
-// O Caddy troca o X-Forwarded-For pelo endereço real do visitante.
-export const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+// Só o proxy local pode informar o endereço validado pela Cloudflare.
+export function clientIp(req) {
+  const peer = req.socket.remoteAddress || '';
+  const visitor = req.headers['x-pos-client-ip'];
+  return peer === '127.0.0.1' && req.headers['x-pos-public'] === '1' && typeof visitor === 'string' && isIP(visitor) ? visitor : peer;
+}
 
 export function login(req, body) {
-  const ip = clientIp(req), d = load();
+  const ip = clientIp(req), now = Date.now(), d = load();
   if (!d.hash) return {status: 503, body: {error: 'Login ainda não configurado.'}};
-  if (locked(ip)) return {status: 429, body: {error: 'Muitas tentativas erradas. Tente de novo em 15 minutos.'}};
-  const pwOk = timingSafeEqual(hashPw(body.password || '', Buffer.from(d.salt, 'hex')), Buffer.from(d.hash, 'hex'));
-  const step = /^\d{6}$/.test(body.code || '') ? totpStep(d.totp, body.code) : null;
-  if (!pwOk || step == null || step <= (d.lastStep || 0)) { fail(ip); return {status: 401, body: {error: 'Senha ou código incorretos.'}}; }
-  const t = randomBytes(32).toString('base64url'), now = Date.now();
+  const entry = attempt(ip, now);
+  if (entry.count >= 5) return {status: 429, body: {error: 'Muitas tentativas deste endereço. Tente de novo em alguns minutos.'}};
+  if (recent.length === 30 && recent[0] > now - windowGlobal) {
+    const challenge = verifyChallenge(entry, body?.proof, now);
+    if (challenge) return challenge;
+  }
+  const pwOk = timingSafeEqual(hashPw(body?.password || '', Buffer.from(d.salt, 'hex')), Buffer.from(d.hash, 'hex'));
+  const step = typeof body?.code === 'string' && /^\d{6}$/.test(body.code) ? totpStep(d.totp, body.code) : null;
+  if (!pwOk || step == null || step <= (d.lastStep || 0)) {
+    if (++entry.count === 5) entry.until = now + windowIp;
+    recent.push(now);
+    if (recent.length > 30) recent.shift();
+    return {status: 401, body: {error: 'Senha ou código incorretos.'}};
+  }
+  const t = randomBytes(32).toString('base64url');
   d.lastStep = step;
   d.sessions = Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => s.exp > now).sort((a, b) => b[1].at - a[1].at).slice(0, 19));
   d.sessions[sha(t)] = {at: now, exp: now + TTL, ua: String(req.headers['user-agent'] || '').slice(0, 120)};
-  save(d); fails.delete(ip);
+  save(d); attempts.delete(ip);
   return {status: 200, body: {ok: true}, cookie: setCookie(t)};
 }
 export function logout(req) {
@@ -95,19 +127,27 @@ code{font-size:12px;word-break:break-all;background:#0000000d;padding:2px 4px;bo
 const page = (title, body, js) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${title}</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#f4f6fb"><style>${PAGE_CSS}</style></head>
 <body><main class="card">${body}</main><script>${js}</script></body></html>`;
-const POST = `async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-POS':'1'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Erro '+r.status);return d}
+const POST = `async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-POS':'1'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Erro '+r.status);if(r.status===428)e.challenge=d.challenge;throw e}return d}
 const $=s=>document.querySelector(s);$('#c')&&$('#c').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\\D/g,'').slice(0,6)});`;
 
 export const loginPage = () => page('Entrar · Personal OS', `<h1>Personal OS</h1><p class="muted">Entre com sua senha e o código do app autenticador. Este aparelho fica lembrado por 90 dias.</p>
 <form id="f"><label for="p">Senha</label><input id="p" type="password" autocomplete="current-password" required autofocus>
 <label for="c">Código de 6 dígitos</label><input id="c" inputmode="numeric" autocomplete="one-time-code" pattern="\\d{6}" maxlength="6" required>
 <button id="b">Entrar</button><div class="err" id="e" role="alert"></div></form>`,
-POST + `$('#f').onsubmit=async e=>{e.preventDefault();$('#b').disabled=true;$('#e').textContent='';
-try{await post('/auth/login',{password:$('#p').value,code:$('#c').value});location.replace('/')}catch(x){$('#e').textContent=x.message;$('#c').value='';$('#c').focus()}finally{$('#b').disabled=false}}`);
+POST + `async function solve(id){
+const enc=new TextEncoder();for(let n=0;n<2**21;n+=128){
+const parts=await Promise.all(Array.from({length:128},(_,i)=>crypto.subtle.digest('SHA-256',enc.encode(id+':'+(n+i)))));
+const found=parts.findIndex(part=>{const b=new Uint8Array(part);return b[0]===0&&b[1]<2});if(found!==-1)return n+found}
+throw new Error('O desafio demorou demais. Tente de novo.')}
+$('#f').onsubmit=async e=>{e.preventDefault();const b=$('#b');b.disabled=true;$('#e').textContent='';
+const data={password:$('#p').value,code:$('#c').value};
+try{try{await post('/auth/login',data)}catch(x){if(!x.challenge)throw x;b.textContent='Verificando…';
+try{await post('/auth/login',{...data,proof:await solve(x.challenge)})}catch(y){if(y.challenge)throw new Error('O desafio expirou. Tente de novo.');throw y}}
+location.replace('/')}catch(x){$('#e').textContent=x.message;$('#c').value='';$('#c').focus()}finally{b.textContent='Entrar';b.disabled=false}}`);
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 export const setupPage = i => page('Configurar acesso · Personal OS', `<h1>Acesso pela internet</h1>
-<p class="muted">Esta página só abre pela Tailscale. ${i.configured ? `<b>Já configurado em ${esc(new Date(i.setAt).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo'}))}</b>, com ${i.sessions} aparelho(s) conectado(s). Salvar de novo troca senha e código e desconecta todos os aparelhos.` : 'Defina a senha e o código para usar no endereço público.'}</p>
+<p class="muted">Esta página só abre pela Tailscale. ${i.configured ? `<b>Já configurado em ${esc(new Date(i.setAt).toLocaleString('pt-BR', {timeZone: process.env.POS_TZ || 'America/Sao_Paulo'}))}</b>, com ${i.sessions} aparelho(s) conectado(s). Salvar de novo troca senha e código e desconecta todos os aparelhos.` : 'Defina a senha e o código para usar no endereço público do painel.'}</p>
 <ol><li>No app autenticador (Google Authenticator, 1Password, Authy…), adicione uma conta lendo este QR.</li><li>Crie a senha e digite o código que o app mostrar.</li></ol>
 <div class="qr">${i.qr}</div><p class="muted">Sem câmera? Chave: <code>${esc(i.secret.match(/.{1,4}/g).join(' '))}</code></p>
 <form id="f"><label for="p">Nova senha (mín. 10 caracteres)</label><input id="p" type="password" autocomplete="new-password" minlength="10" required>
@@ -116,14 +156,5 @@ export const setupPage = i => page('Configurar acesso · Personal OS', `<h1>Aces
 <button id="b">Salvar acesso</button><div class="err" id="e" role="alert"></div></form>
 ${i.configured ? '<button id="out" style="background:#6b7385">Desconectar todos os aparelhos</button>' : ''}`,
 POST + `$('#f').onsubmit=async e=>{e.preventDefault();$('#b').disabled=true;$('#e').textContent='';
-try{await post('/auth/setup',{password:$('#p').value,password2:$('#p2').value,code:$('#c').value});$('main').innerHTML='<h1 class="ok">Pronto!</h1><p>Abra <b>o endereço público</b> e entre com a senha e o código do app.</p>'}catch(x){$('#e').textContent=x.message}finally{const b=$('#b');if(b)b.disabled=false}};
+try{await post('/auth/setup',{password:$('#p').value,password2:$('#p2').value,code:$('#c').value});$('main').innerHTML='<h1 class="ok">Pronto!</h1><p>Abra o endereço público e entre com a senha e o código do app.</p>'}catch(x){$('#e').textContent=x.message}finally{const b=$('#b');if(b)b.disabled=false}};
 $('#out')&&($('#out').onclick=async()=>{if(!confirm('Desconectar todos os aparelhos do endereço público?'))return;await post('/auth/logoutall',{});location.reload()})`);
-
-// Cartão do chat do OpenBot: o painel abre dentro do cartão pelo endereço /c/<chave>/ (o cartão não guarda cookie).
-// A chave fica em cartao.key (0600). Apagar o arquivo desliga o cartão; trocar a chave invalida os cartões antigos.
-const CARD = process.env.POS_CARD || new URL('./cartao.key', import.meta.url).pathname;
-export const cardKey = k => {
-  let s; try { s = readFileSync(CARD, 'utf8').trim(); } catch { return false; }
-  if (s.length < 32 || !/^[\w-]+$/.test(k || '')) return false;
-  return timingSafeEqual(createHash('sha256').update(s).digest(), createHash('sha256').update(k).digest());
-};

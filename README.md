@@ -92,7 +92,7 @@ O que move o Personal OS é um padrão: **qualquer fonte vira uma coluna, e qual
 | **Painel de controle dos agentes** | Tela **Automações**: as rotinas de todos os agentes do OpenBot, com o agendamento, a última e a próxima execução e as falhas em destaque, com filtro por agente. Mostra também os timers do servidor e as vigias. Na tela **Agentes**, a lista de todos os agentes, com figura, cor, quem aceita pedidos e o histórico das conversas. | ✓ Pronto, só leitura |
 | **Uma tela para o que está ligado ao OpenBot** | O servidor já fala MCP: a Agenda e o Gmail vêm de um servidor MCP, e `conectores/mcp.mjs` conversa com qualquer servidor MCP por HTTP. Cada MCP vira uma coluna com um adaptador pequeno, como mostra o [guia](docs/ADAPTAR.md). | Parcial: o adaptador é escrito à mão |
 | Coluna que se monta sozinha a partir das ferramentas de um MCP | — | Ideia |
-| Visão geral da operação: o que cada agente está fazendo agora, o que está na fila e o último erro, numa tela só | A tela Agentes já mostra o estado de cada pedido feito pelo painel (na fila, trabalhando, respondido) | Ideia, com a base pronta |
+| **Equipe** | Fila de pedidos, responsáveis, esperas, revisões e histórico. Consulte os pedidos pelo painel ou continue a conversa no OpenBot. | ✓ Disponível com o OpenBot local |
 | Agente de plantão que vigia uma coluna e deixa o plano pronto para você clicar em Aplicar | A barra de comando já monta o plano com Aplicar e Desfazer | Ideia |
 | Mesas prontas por área (vendas, suporte, escola, finanças), montadas com outras fontes | O formato de coluna e o guia de adaptação | Ideia |
 
@@ -191,10 +191,11 @@ Para o cartão do chat, rode `node cartao.mjs` e mostre o HTML que ele imprime n
 | `demo.mjs` e `demo/` | demonstração com dados inventados e as figuras dos agentes |
 | `conectores/mcp.mjs` | cliente MCP por HTTP, para ligar outras ferramentas |
 | `docs/ADAPTAR.md` | guia para adaptar o painel às suas ferramentas (também em [inglês](docs/ADAPT.en.md) e [espanhol](docs/ADAPTAR.es.md)) |
-| `auth.mjs` | login do endereço público (senha + TOTP) e chave do cartão |
+| `auth.mjs` | login do endereço público (senha + TOTP) |
 | `cartao.mjs` | cartão do chat do OpenBot (`node cartao.mjs`, `novo`, `desligar`) |
+| `card-access.mjs` | emite e valida cartões assinados, válidos por uma hora |
 | `avatares.mjs` | desenha as figuras dos agentes com o código do próprio OpenBot |
-| `pwa/` | manifesto do app; coloque ali os ícones PNG (192, 512, 512 com máscara e apple-touch-icon) |
+| `pwa/` | manifesto, ícones do app e página para quando a conexão cair |
 | `dashboard/resumo.mjs` | resumo em texto para um cartão de dashboard |
 | `shot.mjs` | capturas de tela para conferência (Chrome sem janela) |
 

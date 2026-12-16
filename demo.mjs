@@ -4,11 +4,11 @@ import http from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 // O mesmo mini banco do painel, em memória, com os dados fictícios (busca local, relacionados e diário).
-const {abrir: abrirBanco, chaveDe} = await import('./banco.mjs').catch(() => import('../pos/banco.mjs'));
+import {abrir as abrirBanco, chaveDe} from './banco.mjs';
 
 const PORT = Number(process.env.DEMO_PORT || 8090);
 const TZ = 'America/Sao_Paulo', OFF = '-03:00';
-const FOTO = ['./docs/img/01-painel.webp', '../repo/docs/img/01-painel.webp'].map(p => { try { return readFileSync(new URL(p, import.meta.url)); } catch { return null; } }).find(Boolean);
+const FOTO = readFileSync(new URL('./docs/img/01-painel.webp', import.meta.url));
 const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const FIG = JSON.parse(readFileSync(new URL('./demo/figuras.json', import.meta.url), 'utf8'));
 
@@ -19,27 +19,27 @@ const hoje = dia(), dow = (new Date(hoje + 'T12:00:00Z').getUTCDay() + 6) % 7, s
 const AGORA = process.env.DEMO_AGORA ? Date.parse(`${hoje}T${process.env.DEMO_AGORA}:00${OFF}`) : Date.now();
 const minAtras = m => new Date(AGORA - m * 6e4).toISOString();
 
-// Agenda: conta "colegio" = Trabalho, "andre" = Pessoal (as mesmas chaves do exemplo.env)
+// Agenda: conta "trabalho" = Trabalho, "pessoal" = Pessoal (as mesmas chaves do exemplo.env)
 let n = 0;
-const ev = (d, ini, fim, title, account = 'colegio', x = {}) => ({id: 'ev' + ++n, account, title, start: ini ? hora(d, ini) : dia(d), end: fim ? hora(d, fim) : dia(d + 1),
+const ev = (d, ini, fim, title, account = 'trabalho', x = {}) => ({id: 'ev' + ++n, account, title, start: ini ? hora(d, ini) : dia(d), end: fim ? hora(d, fim) : dia(d + 1),
   allDay: !ini, link: 'https://calendar.google.com/', location: null, organizer: 'voce@empresa.com', mine: true, attendees: 0, ...x});
 const agenda = [
-  ev(0, '08:00', '08:30', 'Reunião rápida da equipe', 'colegio', {attendees: 6}),
-  ev(0, '09:30', '11:00', 'Revisão do planejamento do trimestre', 'colegio', {location: 'Sala 2', attendees: 4}),
-  ev(0, '12:30', '13:30', 'Almoço com Marina', 'andre', {location: 'Café Jardim'}),
-  ev(0, '15:00', '15:45', 'Chamada com fornecedor de uniformes', 'colegio', {mine: false, organizer: 'vendas@fornecedor.com', attendees: 3, response: 'needsAction'}),
-  ev(0, '18:30', '19:30', 'Academia', 'andre'),
-  ev(1, '08:00', '09:00', 'Conselho de classe', 'colegio', {attendees: 12, mine: false, response: 'accepted'}),
-  ev(1, '14:00', '15:30', 'Entrevista: coordenação', 'colegio', {attendees: 3}),
-  ev(1, '20:00', '21:00', 'Jantar em família', 'andre'),
-  ev(2, null, null, 'Feira de ciências', 'colegio'),
-  ev(2, '10:00', '11:00', 'Dentista', 'andre', {location: 'Clínica Sorriso'}),
-  ev(3, '09:00', '10:30', 'Workshop de IA para professores', 'colegio', {attendees: 18}),
-  ev(3, '16:00', '17:00', 'Mentoria semanal', 'andre'),
-  ev(4, '11:00', '12:00', 'Fechamento do mês', 'colegio', {attendees: 5}),
-  ev(-1, '10:00', '11:00', 'Planejamento de conteúdo', 'colegio'),
-  ev(-2, '15:00', '16:00', 'Visita à obra da quadra', 'colegio'),
-  ev(6, null, null, 'Aniversário da Júlia', 'andre'),
+  ev(0, '08:00', '08:30', 'Reunião rápida da equipe', 'trabalho', {attendees: 6}),
+  ev(0, '09:30', '11:00', 'Revisão do planejamento do trimestre', 'trabalho', {location: 'Sala 2', attendees: 4}),
+  ev(0, '12:30', '13:30', 'Almoço com Marina', 'pessoal', {location: 'Café Jardim'}),
+  ev(0, '15:00', '15:45', 'Chamada com fornecedor de uniformes', 'trabalho', {mine: false, organizer: 'vendas@fornecedor.com', attendees: 3, response: 'needsAction'}),
+  ev(0, '18:30', '19:30', 'Academia', 'pessoal'),
+  ev(1, '08:00', '09:00', 'Conselho de classe', 'trabalho', {attendees: 12, mine: false, response: 'accepted'}),
+  ev(1, '14:00', '15:30', 'Entrevista: coordenação', 'trabalho', {attendees: 3}),
+  ev(1, '20:00', '21:00', 'Jantar em família', 'pessoal'),
+  ev(2, null, null, 'Feira de ciências', 'trabalho'),
+  ev(2, '10:00', '11:00', 'Dentista', 'pessoal', {location: 'Clínica Sorriso'}),
+  ev(3, '09:00', '10:30', 'Workshop de IA para professores', 'trabalho', {attendees: 18}),
+  ev(3, '16:00', '17:00', 'Mentoria semanal', 'pessoal'),
+  ev(4, '11:00', '12:00', 'Fechamento do mês', 'trabalho', {attendees: 5}),
+  ev(-1, '10:00', '11:00', 'Planejamento de conteúdo', 'trabalho'),
+  ev(-2, '15:00', '16:00', 'Visita à obra da quadra', 'trabalho'),
+  ev(6, null, null, 'Aniversário da Júlia', 'pessoal'),
 ];
 
 const asana = [
@@ -66,14 +66,14 @@ const todoist = [
 
 const mail = (i, from, subject, snippet, min, x = {}) => ({id: 'm' + i, threadId: 't' + i, from, to: '<voce@empresa.com>', subject, snippet, date: AGORA - min * 6e4,
   unread: false, starred: false, important: false, inbox: true, ...x});
-const gmail = {accounts: {colegio: {label: 'Trabalho', email: 'voce@empresa.com'}, andre: {label: 'Pessoal', email: 'voce@gmail.com'}}, inbox: {
-  colegio: [
+const gmail = {accounts: {trabalho: {label: 'Trabalho', email: 'voce@empresa.com'}, pessoal: {label: 'Pessoal', email: 'voce@gmail.com'}}, inbox: {
+  trabalho: [
     mail(1, '"Ana Souza" <ana@empresa.com>', 'Pauta do conselho de classe', 'Segue a pauta para quinta. Consegue incluir o ponto sobre recuperação paralela?', 12, {unread: true, important: true}),
     mail(2, '"Financeiro" <financeiro@empresa.com>', 'Orçamento da formatura: 3 propostas', 'Recebemos as três propostas. A mais barata não inclui o buffet, veja a planilha anexa.', 48, {unread: true}),
     mail(3, '"Carlos Lima" <carlos@fornecedor.com>', 'Confirmação: chamada às 15h', 'Confirmado para hoje às 15h. Vou mostrar as amostras dos novos uniformes.', 95),
     mail(4, '"Secretaria" <secretaria@empresa.com>', 'Matrículas: 42 novas esta semana', 'Resumo semanal das matrículas por série, com comparação ao ano passado.', 180, {starred: true}),
     mail(5, '"TI" <ti@empresa.com>', 'Manutenção do Wi-Fi no sábado', 'A rede ficará fora do ar das 8h às 12h para troca dos pontos de acesso.', 420)],
-  andre: [
+  pessoal: [
     mail(6, '"Marina" <marina@exemplo.com>', 'Almoço hoje?', 'Pode ser no Café Jardim às 12h30? Levo os rascunhos do projeto.', 25, {unread: true}),
     mail(7, '"Banco Exemplo" <avisos@banco.exemplo>', 'Sua fatura fechou', 'A fatura de dezembro já está disponível no app.', 130, {unread: true}),
     mail(8, '"Livraria Online" <pedidos@livraria.exemplo>', 'Seu pedido saiu para entrega', 'O pedido #48213 chega hoje até as 18h.', 300),
@@ -114,7 +114,7 @@ const FIXO = new Map();
 const preso = (k, ref, about, q, st, ans = null, pos = 0) => { const id = randomUUID(); if (st !== 'completed') FIXO.set(id, {status: st, position: pos});
   return {a: ag(k)?.id, n: ag(k)?.name, q, at: minAtras(st === 'completed' ? 6 : 2), id, st, pos, err: null, ans, ref, about}; };
 state.agentes.push(...[
-  preso('carteiro', 'gmail:colegio:' + gmail.inbox.colegio[0].threadId, 'Sobre o e-mail: "Pauta do conselho de classe"', 'Responda a Ana dizendo que incluo o ponto na pauta.', 'completed',
+  preso('carteiro', 'gmail:trabalho:' + gmail.inbox.trabalho[0].threadId, 'Sobre o e-mail: "Pauta do conselho de classe"', 'Responda a Ana dizendo que incluo o ponto na pauta.', 'completed',
     'PRECISO DE VOCÊ: incluo a recuperação paralela como item 3 ou como último ponto da pauta?'),
   preso('mensageiro', 'beeper:' + beeper[2].id, 'Sobre a conversa do Beeper: "Família"', 'Confirme o almoço de domingo e pergunte o horário.', 'running'),
   preso('assistente', 'todoist:' + todoist[1].id, 'Sobre a tarefa do Todoist: "Ligar para o contador"', 'Veja se dá para resolver por e-mail em vez de ligar.', 'running'),
@@ -129,6 +129,22 @@ const automacoes = {rotinas: {ok: true, data: {coletadoEm: new Date().toISOStrin
   {agenteId: ag('coach')?.id, agente: 'Coach', id: 'r3', nome: 'Check-in da noite', tipo: 'agenda', ativa: false, fuso: TZ, agenda: {kind: 'daily', time: '21:30'}, proxima: null, ultima: null}]}},
   timers: {ok: true, data: []}, vigias: {ok: true, data: []}, at: new Date().toISOString()};
 
+const teamQueue = () => ({
+  at: new Date().toISOString(),
+  missions: true,
+  groups: canais,
+  entries: [
+    {id: 'demo-team-request', version: '1', stage: 'active', owner: ag('gestor')?.id, title: 'Conferir materiais do evento',
+      at: minAtras(15), review: dia(1), next: 'Revisar a lista de materiais', log: []},
+    {id: 'demo-team-wait', version: '1', stage: 'wait', owner: ag('assistente')?.id, title: 'Aguardar lista de convidados',
+      at: minAtras(42), review: dia(1), next: 'Aguardar resposta', log: []},
+  ],
+});
+const pwaFiles = new Map([
+  ['/offline.js', 'text/javascript; charset=utf-8'],
+  ['/manifest.webmanifest', 'application/manifest+json'],
+  ...['apple-touch-icon', 'icon-192', 'icon-512', 'icon-mask-512'].map(name => ['/' + name + '.png', 'image/png']),
+]);
 const wrap = data => ({ok: true, data, ms: 3, age: 0});
 const BANCO = abrirBanco(':memory:');
 const all = () => ({agentes: wrap(AG), canais: wrap(canais), habitos: wrap(habitos), agenda: wrap(agenda), asana: wrap(asana), todoist: wrap(todoist), gmail: wrap(gmail),
@@ -137,7 +153,7 @@ const all = () => ({agentes: wrap(AG), canais: wrap(canais), habitos: wrap(habit
 const respostas = new Map();
 const RESP = 'Feito. Aqui o agente responderia de verdade; nesta demonstração a resposta é fixa.';
 const detail = {
-  thread: ({id}) => { const m = [...gmail.inbox.colegio, ...gmail.inbox.andre].find(x => x.threadId === id) || {};
+  thread: ({id}) => { const m = [...gmail.inbox.trabalho, ...gmail.inbox.pessoal].find(x => x.threadId === id) || {};
     return {messages: [{headers: {from: m.from, to: 'voce@empresa.com', date: new Date(m.date || Date.now()).toUTCString(), subject: m.subject},
       snippet: m.snippet, body: `${m.snippet}\n\nAbraço,\n${String(m.from || '').replace(/"|<.*>/g, '').trim()}`}]}; },
   event: ({id}) => { const e = agenda.find(x => x.id === id) || {}; return {summary: e.title, htmlLink: e.link, description: 'Evento de demonstração.',
@@ -170,7 +186,7 @@ const detail = {
   diario: ({dias = 1}) => BANCO.diario(new Date(Date.now() - Number(dias) * 864e5).toISOString()),
   search: ({q}) => { const low = String(q || '').toLowerCase(), has = s => String(s || '').toLowerCase().includes(low);
     return {asana: wrap(detail.asanabusca({q})), todoist: wrap(todoist.filter(t => has(t.title))), agenda: wrap(agenda.filter(e => has(e.title))),
-      gmail: wrap({accounts: gmail.accounts, inbox: {colegio: gmail.inbox.colegio.filter(m => has(m.subject)), andre: gmail.inbox.andre.filter(m => has(m.subject))}}), beeper: wrap([]), local: BANCO.buscar(q)}; },
+      gmail: wrap({accounts: gmail.accounts, inbox: {trabalho: gmail.inbox.trabalho.filter(m => has(m.subject)), pessoal: gmail.inbox.pessoal.filter(m => has(m.subject))}}), beeper: wrap([]), local: BANCO.buscar(q)}; },
 };
 
 // PDF de uma página com texto fictício, para o visualizador.
@@ -194,12 +210,12 @@ const body = req => new Promise(ok => { let s = ''; req.on('data', c => s += c);
 // Banco da demonstração: o que está nas colunas, mais um pouco de passado (concluídas, evento antigo, resposta de agente) e um dia de ações.
 BANCO.indexar('asana', [...asana, {id: 'as80', title: 'Enviar convite da reunião de pais', project: 'Coordenação', due: dia(-9), done: true}]);
 BANCO.indexar('todoist', todoist); BANCO.indexar('gmail', gmail); BANCO.indexar('beeper', beeper);
-BANCO.indexar('agenda', [...agenda, {id: 'ev-antigo', account: 'colegio', title: 'Reunião de pais (novembro)', start: dia(-22) + 'T19:00:00-03:00', end: dia(-22) + 'T20:30:00-03:00', allDay: false, location: 'Auditório'}]);
+BANCO.indexar('agenda', [...agenda, {id: 'ev-antigo', account: 'trabalho', title: 'Reunião de pais (novembro)', start: dia(-22) + 'T19:00:00-03:00', end: dia(-22) + 'T20:30:00-03:00', allDay: false, location: 'Auditório'}]);
 BANCO.detalhe('asana:' + asana[0].id, 'Combinar com Ana Souza a versão final. Comentário: o banner da matrícula precisa do selo novo.', 'Ana Souza');
 BANCO.novo('agente:demo-r1', 'agente', 'Resumir as propostas da formatura', 'Assistente', {agentId: AG[0]?.id, id: 'demo-r1'}, 'A proposta mais barata não inclui fotos; a do meio tem o melhor custo-benefício.');
 BANCO.ligar('asana:' + asana[0].id, 'beeper:' + beeper[1].id, 'anexo');
 BANCO.ligar('asana:' + asana[0].id, 'agente:demo-r1', 'pedido');
-BANCO.registrar('asana/complete', {id: 'as80'}); BANCO.registrar('gmail/archive', {account: 'andre', threadId: gmail.inbox.andre[0]?.threadId});
+BANCO.registrar('asana/complete', {id: 'as80'}); BANCO.registrar('gmail/archive', {account: 'pessoal', threadId: gmail.inbox.pessoal[0]?.threadId});
 beeper[1].remind = new Date(Date.now() + 864e5).toISOString().slice(0, 13) + ':00:00.000Z';
 BANCO.registrar('asana/comment', {id: asana[0].id}); BANCO.registrar('beeper/pin', {id: beeper[0].id});
 http.createServer(async (req, res) => {
@@ -207,6 +223,9 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url.replace(/^\/c\/[^/]+/, '') || '/', 'http://x'), p = Object.fromEntries(url.searchParams), path = url.pathname.replace(/^\/api\//, '');
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (url.pathname === '/') return send(res, 200, PAGE, 'text/html; charset=utf-8');
+  if (req.method === 'GET' && pwaFiles.has(url.pathname)) {
+    return send(res, 200, readFileSync(new URL('./pwa' + url.pathname, import.meta.url)), pwaFiles.get(url.pathname));
+  }
   if (!url.pathname.startsWith('/api/')) return send(res, 404, {error: 'not found'});
   if (url.pathname === '/api/asanafile' && p.id === '1000000002' || url.pathname === '/api/media' && p.mime === 'application/pdf') { res.writeHead(200, {'Content-Type': 'application/pdf', 'Content-Disposition': 'inline'}); return res.end(PDF); }
   if (url.pathname === '/api/media') { res.writeHead(200, {'Content-Type': 'image/webp'}); return res.end(FOTO); }
@@ -217,7 +236,12 @@ http.createServer(async (req, res) => {
     if (path === 'agente/enviar' || path === 'canal/enviar') { const id = randomUUID(); const agx = AG.find(a => a.id === b.agentId);
       BANCO.novo('agente:' + id, 'agente', String(b.text || '').split('\n')[0], agx?.name || 'agente', {agentId: b.agentId, id}); if (b.item) BANCO.ligar(b.item, 'agente:' + id, 'pedido'); BANCO.registrar(path, b, agx?.name || 'agente');
       respostas.set(id, {t: Date.now(), q: String(b.text || '').split('\n\n---\n')[0]}); return send(res, 200, {ok: true, result: {id, status: 'queued', position: 1, relay: ag('maestro') || AG[0]}}); }
-    if (/^(asana|beeper)\//.test(path)) console.log('POST', path, JSON.stringify(p), JSON.stringify(b));
+    if (path === 'jornada/salvar') {
+      state.jornada ??= {};
+      if (b.value === null) delete state.jornada[b.key];
+      else state.jornada[b.key] = {...b.value, at: new Date().toISOString()};
+      return send(res, 200, {ok: true, result: state.jornada});
+    }
     if (path === 'vinculo/ligar') { BANCO.ligar(b.a, b.b, 'manual'); return send(res, 200, {ok: true, result: null}); }
     if (path === 'vinculo/desligar') { BANCO.desligar(b.a, b.b); return send(res, 200, {ok: true, result: null}); }
     if (path === 'diario/desfazer') { try { const inv = BANCO.paraDesfazer(b.id); BANCO.marcarDesfeito(b.id, inv); return send(res, 200, {ok: true, result: {acao: inv.acao}}); } catch (e) { return send(res, 502, {error: e.message}); } }
@@ -228,6 +252,10 @@ http.createServer(async (req, res) => {
     if (path === 'asana/newsub') return send(res, 200, {ok: true, result: {id: 'sub' + Date.now(), name: b.title}});
     return send(res, 200, {ok: true, result: {}});
   }
+  if (path === 'equipe/fila') return send(res, 200, teamQueue());
+  if (path === 'calendarios') return send(res, 200, Object.keys(gmail.accounts).map(account => ({
+    account, id: 'primary', name: gmail.accounts[account].label, primary: true,
+  })));
   if (path === 'agavatar') { const f = FIG[String(p.id).replace('demo-', '')]; return f ? send(res, 200, f.svg, 'image/svg+xml') : send(res, 404, {error: 'figura'}); }
   if (path.startsWith('detail/') && detail[path.slice(7)]) return send(res, 200, detail[path.slice(7)](p));
   const r = {all, agenda: () => agenda, asana: () => asana, todoist: () => todoist, gmail: () => gmail, beeper: () => beeper, state: () => state, projects: () => PROJ,

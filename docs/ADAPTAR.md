@@ -40,7 +40,7 @@ node demo.mjs   # http://127.0.0.1:8090/
 
 Copie `exemplo.env` para `.env` e preencha só o que for usar. Uma fonte sem configuração aparece com erro na própria coluna, e o resto do painel funciona.
 
-- **Contas:** `POS_ACCOUNTS` diz quais contas Google aparecem e com que rótulo. As chaves (`colegio`, `andre`) são o que vai para o servidor MCP como `account`.
+- **Contas:** `POS_ACCOUNTS` diz quais contas Google aparecem e com que rótulo. As chaves (`trabalho`, `pessoal`) são o que vai para o servidor MCP como `account`.
 - **Fuso:** `POS_TZ` e `POS_OFFSET`.
 - **OpenBot em outra plataforma ou pasta:** `OPENBOT_DIR` aponta para a pasta de dados (com `openbot.db` e `automation/`) e `OPENBOT_ASAR` para `app.asar`. São opcionais: os padrões acompanham macOS, Windows e Linux. No Windows também são respeitados `APPDATA` e `LOCALAPPDATA`; no Linux, `XDG_CONFIG_HOME`. Configure esses caminhos no `.env` quando a instalação estiver em outro local.
 - **Agentes padrão de cada coluna:** no `index.html`, procure `const AG_DEF=` e troque pelos nomes dos seus agentes:
@@ -50,6 +50,13 @@ Copie `exemplo.env` para `.env` e preencha só o que for usar. Uma fonte sem con
   ```
 
 - **Colunas que você não usa:** recolha-as no painel (viram lombada) ou tire a chave de `SRC` no `index.html`.
+
+### Equipe, cartões e anexos
+
+- **Equipe.** A fila lê o banco local do OpenBot. Para incluir missões, aponte a variável POS_MISSOES para o JSON compartilhado. Use POS_RELAY e POS_RELAY_ID para definir o agente que encaminha pedidos ao canal.
+- **Calendários.** POS_CALENDAR_ACCOUNT define a conta inicial no formulário de eventos. POS_PRIMARY_ONLY recebe as chaves de contas que devem listar apenas a agenda principal, separadas por vírgula.
+- **Cartões.** Defina POS_CARD_URL com o endereço HTTPS finalizado em /c/. Os cartões expiram em uma hora. Execute node cartao.mjs novo para girar a chave e invalidar os cartões anteriores. Proteja as URLs de cartão nos logs do proxy, incluindo o caminho, o cabeçalho Referer e os redirecionamentos.
+- **Anexos do Gmail.** Quando o conector roda em outro processo ou contêiner, configure POS_GTMP com um caminho que ambos possam acessar. Ditado, transcrição e download de mídia dependem dos executáveis locais transcrever e baixar-midia. PDF e DOCX usam pdftotext e python3, respectivamente.
 
 ### Snapshot de rotinas de um coletor externo
 
